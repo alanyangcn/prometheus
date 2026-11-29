@@ -114,7 +114,7 @@ describe('encrypted embedded assets', () => {
     const type = 'text/javascript; charset=utf-8', size = 12, etag = '"encrypted-v1"';
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(JSON.stringify([path, type, size, etag])) }, key, compressed);
     const base64 = (value: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(value)));
-    const manifest = { [path]: { body: base64(ciphertext), iv: base64(iv), compression: 'gzip' as const, type, size, etag } };
+    const manifest: Record<string, { body: string; iv?: string; compression: 'gzip'; type: string; size: number; etag: string }> = { [path]: { body: base64(ciphertext), iv: base64(iv), compression: 'gzip' as const, type, size, etag } };
     return { path, manifest, key: base64(raw) };
   }
   it('reconstructs split keys and rejects missing or tampered shares', async () => {

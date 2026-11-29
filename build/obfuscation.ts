@@ -7,8 +7,9 @@ export function obfuscateClient(): Plugin {
     name: 'prometheus-client-obfuscation',
     apply: 'build',
     enforce: 'post',
-    renderChunk(code) {
+    renderChunk(code, chunk) {
       if (this.environment.name !== 'client') return null;
+      if (chunk.moduleIds.length > 0 && chunk.moduleIds.every(id => id.includes('/node_modules/'))) return null;
       const result = JavaScriptObfuscator.obfuscate(code, {
         target: 'browser-no-eval',
         seed: 20261010,

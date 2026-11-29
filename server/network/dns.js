@@ -1,4 +1,7 @@
 // GPL-2.0; contributor copyrights: see THIRD_PARTY_NOTICES.md.
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+const sharedDohCache = {};
 export const initializers = [
   (runtime) => {
 runtime.forwardataudp = async function forwardataudp(udpChunk, webSocket, respHeader, request, 响应封装器 = null) {
@@ -54,7 +57,7 @@ runtime.forwardataudp = async function forwardataudp(udpChunk, webSocket, respHe
 };
   },
   (runtime) => {
-runtime.DoH缓存 = {};
+runtime.DoH缓存 = sharedDohCache;
   },
   (runtime) => {
 runtime.DoH缓存最大条目 = 256;
@@ -66,7 +69,7 @@ runtime.DoH记录类型映射 = { A: 1, NS: 2, CNAME: 5, MX: 15, TXT: 16, AAAA: 
 runtime.queryDns = async function DoH查询(域名, 记录类型, DoH解析服务 = "https://cloudflare-dns.com/dns-query") {
     const 规范化域名 = String(域名 || '').trim().toLowerCase().replace(/\.$/, '');
     const 规范化记录类型 = String(记录类型 || '').trim().toUpperCase();
-    const 缓存键 = `${规范化域名}:${规范化记录类型}`;
+    const 缓存键 = `${DoH解析服务}|${规范化域名}:${规范化记录类型}`;
     const qtype = runtime.DoH记录类型映射[规范化记录类型] || 1;
     const 当前时间戳 = Date.now();
     const 现缓存项 = runtime.DoH缓存[缓存键];
@@ -81,7 +84,7 @@ runtime.queryDns = async function DoH查询(域名, 记录类型, DoH解析服�
             const parts = name.endsWith('.') ? name.slice(0, -1).split('.') : name.split('.');
             const bufs = [];
             for (const label of parts) {
-                const enc = new TextEncoder().encode(label);
+                const enc = textEncoder.encode(label);
                 bufs.push(new Uint8Array([enc.length]), enc);
             }
             bufs.push(new Uint8Array([0]));
@@ -152,7 +155,7 @@ runtime.queryDns = async function DoH查询(域名, 记录类型, DoH解析服�
                     jumped = true;
                     continue;
                 }
-                labels.push(new TextDecoder().decode(buf.slice(p + 1, p + 1 + len)));
+                labels.push(textDecoder.decode(buf.slice(p + 1, p + 1 + len)));
                 p += len + 1;
             }
             if (endPos === -1)
@@ -196,7 +199,7 @@ runtime.queryDns = async function DoH查询(域名, 记录类型, DoH解析服�
                 const parts = [];
                 while (tOff < rdlen) {
                     const tLen = rdata[tOff++];
-                    parts.push(new TextDecoder().decode(rdata.slice(tOff, tOff + tLen)));
+                    parts.push(textDecoder.decode(rdata.slice(tOff, tOff + tLen)));
                     tOff += tLen;
                 }
                 data = parts.join('');

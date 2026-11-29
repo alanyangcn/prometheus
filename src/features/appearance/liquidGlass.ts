@@ -21,18 +21,21 @@ function mountLiquidGlass(element: HTMLElement): () => void {
   displacement.setAttribute('xChannelSelector', 'R'); displacement.setAttribute('yChannelSelector', 'G');
   filter.append(image, displacement); svg.append(filter); document.body.append(svg);
   element.style.setProperty('--glass-filter', `url(#${id}) blur(2px) saturate(1.35)`);
-  let frame = 0, lastWidth = 0, lastHeight = 0;
+  let frame = 0, timer: ReturnType<typeof setTimeout> | undefined, lastWidth = 0, lastHeight = 0;
+  const MAX_CANVAS = 400;
   const update = () => {
     const box = element.getBoundingClientRect(); if (!box.width || !box.height) return;
-    const w = Math.ceil(box.width), h = Math.ceil(box.height);
-    if (w === lastWidth && h === lastHeight) return;
-    lastWidth = w; lastHeight = h;
-    const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 30;
+    const rawW = Math.ceil(box.width), rawH = Math.ceil(box.height);
+    if (rawW === lastWidth && rawH === lastHeight) return;
+    lastWidth = rawW; lastHeight = rawH;
+    const scale = Math.min(1, MAX_CANVAS / Math.max(rawW, rawH));
+    const w = Math.max(2, Math.round(rawW * scale)), h = Math.max(2, Math.round(rawH * scale));
+    const radius = (parseFloat(getComputedStyle(element).borderTopLeftRadius) || 30) * scale;
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
     const context = canvas.getContext('2d'); if (!context) return;
     const pixels = context.createImageData(w, h);
     const data = pixels.data;
-    const halfW = w / 2, halfH = h / 2, innerW = halfW - radius, innerH = halfH - radius, band = 18;
+    const halfW = w / 2, halfH = h / 2, innerW = halfW - radius, innerH = halfH - radius, band = Math.max(2, 18 * scale);
     const distance = (x: number, y: number) => {
       const qx = Math.abs(x - halfW) - innerW;
       const qy = Math.abs(y - halfH) - innerH;
@@ -55,9 +58,13 @@ function mountLiquidGlass(element: HTMLElement): () => void {
     }
     context.putImageData(pixels, 0, 0); image.setAttribute('href', canvas.toDataURL());
   };
-  const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); });
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); }, 80);
+  };
+  const observer = new ResizeObserver(schedule);
   observer.observe(element); update();
-  return () => { observer.disconnect(); cancelAnimationFrame(frame); svg.remove(); element.style.removeProperty('--glass-filter'); };
+  return () => { observer.disconnect(); clearTimeout(timer); cancelAnimationFrame(frame); svg.remove(); element.style.removeProperty('--glass-filter'); };
 }
 
 export function attachLiquidGlass(element: HTMLElement): () => void {

@@ -86,206 +86,6 @@ runtime.worker = {
                     params.set('token', await runtime.hashIdentity(host + userID));
                     return new Response('重定向中...', { status: 302, headers: { 'Location': `/sub?${params.toString()}` } });
                 }
-                else if (访问路径 === 'login') {
-                    const cookies = (request.headers.get('Cookie') || '').split(';').map(c => c.trim()).filter(c => c.startsWith('auth=')).map(c => c.slice(5)).filter(Boolean);
-                    const expectedAuth = await runtime.hashIdentity(UA + 加密秘钥 + 管理员密码);
-                    const constantEqual = (a, b) => { let diff = a.length ^ b.length; for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return diff === 0; };
-                    if (cookies.some(c => constantEqual(c, expectedAuth)))
-                        return new Response('重定向中...', { status: 302, headers: { 'Location': '/admin' } });
-                    if (request.method === 'POST') {
-                        const formData = await request.text();
-                        const params = new URLSearchParams(formData);
-                        const 输入密码 = params.get('password');
-                        if (输入密码 === (typeof 管理员密码 === 'string' ? 管理员密码.replace(/[\r\n]/g, '') : 管理员密码)) {
-                            const 响应 = new Response(JSON.stringify({ success: true }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            const secureFlag = url.protocol === 'https:' ? 'Secure; ' : '';
-                            响应.headers.set('Set-Cookie', `auth=${expectedAuth}; Path=/; Max-Age=86400; HttpOnly; ${secureFlag}SameSite=Lax`);
-                            return 响应;
-                        }
-                    }
-                    return runtime.serveApp(request, '/login');
-                }
-                else if (访问路径 === 'admin' || 访问路径.startsWith('admin/')) {
-                    const cookies = (request.headers.get('Cookie') || '').split(';').map(c => c.trim()).filter(c => c.startsWith('auth=')).map(c => c.slice(5)).filter(Boolean);
-                    const expectedAuth = await runtime.hashIdentity(UA + 加密秘钥 + 管理员密码);
-                    const constantEqual = (a, b) => { let diff = a.length ^ b.length; for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return diff === 0; };
-                    if (!cookies.some(c => constantEqual(c, expectedAuth)))
-                        return new Response('重定向中...', { status: 302, headers: { 'Location': '/login' } });
-                    if (访问路径 === 'admin/log.json') {
-                        const 读取日志内容 = await env.STORAGE.get('log.json') || '[]';
-                        return new Response(读取日志内容, { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                    }
-                    else if (区分大小写访问路径 === 'admin/getADDAPI') {
-                        if (url.searchParams.get('url')) {
-                            const 待验证优选URL = url.searchParams.get('url');
-                            try {
-                                const parsedSource = new URL(待验证优选URL);
-                                const sourceHost = parsedSource.hostname.replace(/\.$/, '').toLowerCase();
-                                if (!['https:', 'http:'].includes(parsedSource.protocol) || parsedSource.username || parsedSource.password || !sourceHost.includes('.') || sourceHost === 'localhost' || sourceHost.endsWith('.localhost') || sourceHost.endsWith('.local') || sourceHost.endsWith('.internal') || sourceHost.startsWith('[') || /^(0\.|127\.|10\.|192\.168\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.|198\.1[89]\.|2(?:2[4-9]|[3-5]\d)\.)/.test(sourceHost)) {
-                                    throw new Error('需要公共 HTTP/HTTPS 地址');
-                                }
-                                const 请求优选API内容 = await runtime.fetchAddressSources([待验证优选URL], url.searchParams.get('port') || '443', 本机标识头);
-                                let 优选API的IP = 请求优选API内容[0].length > 0 ? 请求优选API内容[0] : 请求优选API内容[1];
-                                优选API的IP = 优选API的IP.map(item => item.replace(/#(.+)$/, (_, remark) => {
-                                    try { return '#' + decodeURIComponent(remark); }
-                                    catch { return '#' + remark; }
-                                }));
-                                return new Response(JSON.stringify({ success: true, data: 优选API的IP }, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                            catch (err) {
-                                const errorResponse = { msg: '验证优选API失败，失败原因：' + err.message, error: err.message };
-                                return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                        }
-                        return new Response(JSON.stringify({ success: false, data: [] }, null, 2), { status: 403, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                    }
-                    else if (访问路径 === 'admin/check') {
-                        const 代理协议 = ['socks5', 'http', 'https', 'turn', 'sstp'].find(类型 => url.searchParams.has(类型)) || null;
-                        if (!代理协议)
-                            return new Response(JSON.stringify({ error: '缺少代理参数' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                        const 代理参数 = url.searchParams.get(代理协议);
-                        const startTime = Date.now();
-                        let 检测代理响应;
-                        try {
-                            const checkParsed = await runtime.parseProxyAddress(代理参数, runtime.proxyDefaultPort(代理协议));
-                            const { username, hostname, port } = checkParsed;
-                            const 完整代理参数 = username ? `${username}:***@${hostname}:${port}` : `${hostname}:${port}`;
-                            try {
-                                const 检测主机 = 'cloudflare.com', 检测端口 = 443, encoder = new TextEncoder(), decoder = new TextDecoder();
-                                const TCP连接 = runtime.创建请求TCP连接器(request);
-                                let tcpSocket = null, tlsSocket = null;
-                                try {
-                                    tcpSocket = 代理协议 === 'socks5'
-                                        ? await runtime.socks5Connect(检测主机, 检测端口, new Uint8Array(0), TCP连接, checkParsed)
-                                        : 代理协议 === 'turn'
-                                            ? await runtime.turnConnect(checkParsed, 检测主机, 检测端口, TCP连接)
-                                            : 代理协议 === 'sstp'
-                                                ? await runtime.sstpConnect(checkParsed, 检测主机, 检测端口, TCP连接)
-                                                : (代理协议 === 'https' && runtime.isIPHostname(hostname)
-                                                    ? await runtime.httpsConnect(检测主机, 检测端口, new Uint8Array(0), TCP连接, checkParsed)
-                                                    : await runtime.httpConnect(检测主机, 检测端口, new Uint8Array(0), 代理协议 === 'https', TCP连接, checkParsed));
-                                    if (!tcpSocket)
-                                        throw new Error('无法连接到代理服务器');
-                                    tlsSocket = new runtime.TlsClient(tcpSocket, { serverName: 检测主机, insecure: true });
-                                    await tlsSocket.handshake();
-                                    await tlsSocket.write(encoder.encode(`GET /cdn-cgi/trace HTTP/1.1\r\nHost: ${检测主机}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n`));
-                                    let responseBuffer = new Uint8Array(0), headerEndIndex = -1, contentLength = null, chunked = false;
-                                    const 最大响应字节 = 64 * 1024;
-                                    while (responseBuffer.length < 最大响应字节) {
-                                        const value = await tlsSocket.read();
-                                        if (!value)
-                                            break;
-                                        if (value.byteLength === 0)
-                                            continue;
-                                        responseBuffer = runtime.拼接字节数据(responseBuffer, value);
-                                        if (headerEndIndex === -1) {
-                                            const crlfcrlf = responseBuffer.findIndex((_, i) => i < responseBuffer.length - 3 && responseBuffer[i] === 0x0d && responseBuffer[i + 1] === 0x0a && responseBuffer[i + 2] === 0x0d && responseBuffer[i + 3] === 0x0a);
-                                            if (crlfcrlf !== -1) {
-                                                headerEndIndex = crlfcrlf + 4;
-                                                const headers = decoder.decode(responseBuffer.slice(0, headerEndIndex));
-                                                const statusLine = headers.split('\r\n')[0] || '';
-                                                const statusMatch = statusLine.match(/HTTP\/\d\.\d\s+(\d+)/);
-                                                const statusCode = statusMatch ? parseInt(statusMatch[1], 10) : NaN;
-                                                if (!Number.isFinite(statusCode) || statusCode < 200 || statusCode >= 300)
-                                                    throw new Error(`代理检测请求失败: ${statusLine || '无效响应'}`);
-                                                const lengthMatch = headers.match(/\r\nContent-Length:\s*(\d+)/i);
-                                                if (lengthMatch)
-                                                    contentLength = parseInt(lengthMatch[1], 10);
-                                                chunked = /\r\nTransfer-Encoding:\s*chunked/i.test(headers);
-                                            }
-                                        }
-                                        if (headerEndIndex !== -1 && contentLength !== null && responseBuffer.length >= headerEndIndex + contentLength)
-                                            break;
-                                        if (headerEndIndex !== -1 && chunked && decoder.decode(responseBuffer).includes('\r\n0\r\n\r\n'))
-                                            break;
-                                    }
-                                    if (headerEndIndex === -1)
-                                        throw new Error('代理检测响应头过长或无效');
-                                    const response = decoder.decode(responseBuffer);
-                                    const ip = response.match(/(?:^|\n)ip=(.*)/)?.[1];
-                                    const loc = response.match(/(?:^|\n)loc=(.*)/)?.[1];
-                                    if (!ip || !loc)
-                                        throw new Error('代理检测响应无效');
-                                    检测代理响应 = { success: true, proxy: 代理协议 + "://" + 完整代理参数, ip, loc, responseTime: Date.now() - startTime };
-                                }
-                                finally {
-                                    try {
-                                        tlsSocket ? tlsSocket.close() : await tcpSocket?.close?.();
-                                    }
-                                    catch (e) { }
-                                }
-                            }
-                            catch (error) {
-                                检测代理响应 = { success: false, error: error.message, proxy: 代理协议 + "://" + 完整代理参数, responseTime: Date.now() - startTime };
-                            }
-                        }
-                        catch (err) {
-                            const 脱敏代理参数 = String(代理参数 || '').replace(/:[^@/]*@/, ':***@');
-                            检测代理响应 = { success: false, error: err.message, proxy: 代理协议 + "://" + 脱敏代理参数, responseTime: Date.now() - startTime };
-                        }
-                        return new Response(JSON.stringify(检测代理响应, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                    }
-                    runtime.config_JSON = await runtime.readConfig(env, host, userID, UA);
-                    if (访问路径 === 'admin/init') {
-                        try {
-                            runtime.config_JSON = await runtime.readConfig(env, host, userID, UA, true);
-                            ctx.waitUntil(runtime.recordLog(env, request, 访问IP, 'Init_Config', runtime.config_JSON));
-                            runtime.config_JSON.init = '配置已重置为默认值';
-                            return new Response(JSON.stringify(runtime.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                        }
-                        catch (err) {
-                            const errorResponse = { msg: '配置重置失败，失败原因：' + err.message, error: err.message };
-                            return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                        }
-                    }
-                    else if (request.method === 'POST') {
-                        if (访问路径 === 'admin/config.json') {
-                            try {
-                                const newConfig = await request.json();
-                                if (!newConfig.UUID || !newConfig.HOST)
-                                    return new Response(JSON.stringify({ error: '配置不完整' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                                await env.STORAGE.put('config.json', JSON.stringify(newConfig, null, 2));
-                                ctx.waitUntil(runtime.recordLog(env, request, 访问IP, 'Save_Config', runtime.config_JSON));
-                                return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                            catch (error) {
-                                console.error('保存配置失败:', error);
-                                return new Response(JSON.stringify({ error: '保存配置失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                        }
-                        else if (区分大小写访问路径 === 'admin/ADD.txt') {
-                            try {
-                                const customIPs = await request.text();
-                                await env.STORAGE.put('ADD.txt', customIPs);
-                                ctx.waitUntil(runtime.recordLog(env, request, 访问IP, 'Save_Custom_IPs', runtime.config_JSON));
-                                return new Response(JSON.stringify({ success: true, message: '自定义IP已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                            catch (error) {
-                                console.error('保存自定义IP失败:', error);
-                                return new Response(JSON.stringify({ error: '保存自定义IP失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                            }
-                        }
-                        else
-                            return new Response(JSON.stringify({ error: '不支持的POST请求路径' }), { status: 404, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-                    }
-                    else if (访问路径 === 'admin/config.json') {
-                        return new Response(JSON.stringify(runtime.config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json' } });
-                    }
-                    else if (区分大小写访问路径 === 'admin/ADD.txt') {
-                        let 本地优选IP = await env.STORAGE.get('ADD.txt') || 'null';
-                        if (本地优选IP == 'null')
-                            本地优选IP = (await runtime.generateAddresses(request, runtime.config_JSON.优选订阅生成.本地IP库.随机数量, runtime.config_JSON.优选订阅生成.本地IP库.指定端口))[1];
-                        return new Response(本地优选IP, { status: 200, headers: { 'Content-Type': 'text/plain;charset=utf-8', 'asn': (request.cf || {}).asn } });
-                    }
-                    ctx.waitUntil(runtime.recordLog(env, request, 访问IP, 'Admin_Login', runtime.config_JSON));
-                    return runtime.serveApp(request, '/admin');
-                }
-                else if (访问路径 === 'logout' || uuidRegex.test(访问路径)) {
-                    const 响应 = new Response('重定向中...', { status: 302, headers: { 'Location': '/login' } });
-                    const secureFlag = url.protocol === 'https:' ? 'Secure; ' : '';
-                    响应.headers.set('Set-Cookie', `auth=; Path=/; Max-Age=0; HttpOnly; ${secureFlag}SameSite=Lax`);
-                    return 响应;
-                }
                 else if (访问路径 === 'sub') {
                     const 订阅TOKEN = await runtime.hashIdentity(host + userID), 作为优选订阅生成器 = ['1', 'true'].includes(env.BEST_SUB) && url.searchParams.get('host') === 'example.com' && url.searchParams.get('uuid') === '00000000-0000-4000-8000-000000000000' && runtime.isGeneratorClient(UA);
                     const 请求TOKEN = url.searchParams.get('token');
@@ -335,7 +135,8 @@ runtime.worker = {
                             const TLS分片参数 = runtime.config_JSON.TLS分片 == 'Shadowrocket' ? `&fragment=${encodeURIComponent('1,40-60,30-50,tlshello')}` : runtime.config_JSON.TLS分片 == 'Happ' ? `&fragment=${encodeURIComponent('3,1,tlshello')}` : '';
                             let 完整优选IP = [], 其他节点LINK = '', 反代IP池 = [];
                             if (!url.searchParams.has('sub') && runtime.config_JSON.优选订阅生成.local) {
-                                const 完整优选列表 = runtime.config_JSON.优选订阅生成.本地IP库.随机IP ? (await runtime.generateAddresses(request, runtime.config_JSON.优选订阅生成.本地IP库.随机数量, runtime.config_JSON.优选订阅生成.本地IP库.指定端口))[0] : await env.STORAGE.get('ADD.txt') ? await runtime.splitList(await env.STORAGE.get('ADD.txt')) : (await runtime.generateAddresses(request, runtime.config_JSON.优选订阅生成.本地IP库.随机数量, runtime.config_JSON.优选订阅生成.本地IP库.指定端口))[0];
+                                const 本地地址文本 = runtime.config_JSON.优选订阅生成.本地IP库.随机IP ? null : await env.STORAGE.get('ADD.txt');
+                                const 完整优选列表 = 本地地址文本 ? await runtime.splitList(本地地址文本) : (await runtime.generateAddresses(request, runtime.config_JSON.优选订阅生成.本地IP库.随机数量, runtime.config_JSON.优选订阅生成.本地IP库.指定端口))[0];
                                 const 优选API = [], 优选IP = [], 其他节点 = [];
                                 for (const 元素 of 完整优选列表) {
                                     if (元素.toLowerCase().startsWith('sub://')) {
@@ -449,7 +250,11 @@ runtime.worker = {
                         else {
                             const 订阅转换URL = `${runtime.config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 今日订阅转换后端专属TOKEN + '&cnIspCode=' + runtime.识别运营商(request) + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}&config=${encodeURIComponent(runtime.config_JSON.订阅转换配置.SUBCONFIG)}&emoji=${runtime.config_JSON.订阅转换配置.SUBEMOJI}&list=${runtime.config_JSON.订阅转换配置.SUBLIST}&scv=${runtime.config_JSON.跳过证书验证}&xudp=${runtime.config_JSON.订阅转换配置.XUDP}&udp=${runtime.config_JSON.订阅转换配置.UDP}&tls13=${runtime.config_JSON.订阅转换配置.TLS13}&append_type=${runtime.config_JSON.订阅转换配置.APPEND_TYPE}&sort=${runtime.config_JSON.订阅转换配置.SORT}&expand=${runtime.config_JSON.订阅转换配置.EXPAND}`;
                             try {
-                                const response = await fetch(订阅转换URL, { headers: { 'User-Agent': 'Subconverter for ' + 订阅类型 + ' Prometheus (https://github.com/alanyangcn/prometheus) Uid/0x' + 本机标识头 + ' Version/' + runtime.protocolVersion } });
+                                const parsedSubApi = new URL(订阅转换URL);
+                                if (!['https:', 'http:'].includes(parsedSubApi.protocol) || parsedSubApi.username || parsedSubApi.password || (runtime.isPublicHost && !runtime.isPublicHost(parsedSubApi.hostname))) {
+                                    return new Response('订阅转换后端地址无效', { status: 400 });
+                                }
+                                const response = await fetch(订阅转换URL, { signal: AbortSignal.timeout(12000), redirect: 'manual', headers: { 'User-Agent': 'Subconverter for ' + 订阅类型 + ' Prometheus (https://github.com/alanyangcn/prometheus) Uid/0x' + 本机标识头 + ' Version/' + runtime.protocolVersion } });
                                 if (response.ok) {
                                     订阅内容 = await response.text();
                                     if (url.searchParams.has('surge') || ua.includes('surge'))
@@ -501,13 +306,6 @@ runtime.worker = {
                         }
                         return new Response(订阅内容, { status: 200, headers: responseHeaders });
                     }
-                }
-                else if (访问路径 === 'locations') {
-                    const cookies = (request.headers.get('Cookie') || '').split(';').map(c => c.trim()).filter(c => c.startsWith('auth=')).map(c => c.slice(5)).filter(Boolean);
-                    const expectedAuth = await runtime.hashIdentity(UA + 加密秘钥 + 管理员密码);
-                    const constantEqual = (a, b) => { let diff = a.length ^ b.length; for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return diff === 0; };
-                    if (cookies.some(c => constantEqual(c, expectedAuth)))
-                        return fetch(new Request('https://speed.cloudflare.com/locations', { headers: { 'Referer': 'https://speed.cloudflare.com/' } }));
                 }
                 else if (访问路径 === 'robots.txt')
                     return new Response('User-agent: *\nDisallow: /', { status: 200, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } });

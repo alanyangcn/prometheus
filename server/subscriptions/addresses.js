@@ -48,7 +48,7 @@ runtime.generateAddresses = async function 生成随机IP(request, count = 16, �
     const cfport = [443, 2053, 2083, 2087, 2096, 8443];
     let cidrList = [];
     try {
-        const res = await fetch(cidr_url);
+        const res = await fetch(cidr_url, { signal: AbortSignal.timeout(5000), cf: { cacheTtl: 3600, cacheEverything: true } });
         cidrList = res.ok ? await runtime.splitList(await res.text()) : ['104.16.0.0/13'];
     }
     catch {

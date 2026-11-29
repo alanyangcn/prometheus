@@ -35,22 +35,54 @@ export async function identity(runtime: RuntimeSource, env: WorkerEnv, hostname:
   const host = env.HOST ? env.HOST.split(/[\s,]+/)[0].toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0] : hostname;
   return { admin, key, uuid, host };
 }
-function equals(left: string, right: string): boolean {
+export function equals(left: string, right: string): boolean {
   let mismatch = left.length ^ right.length;
   for (let i = 0; i < right.length; i++) mismatch |= (left.charCodeAt(i) || 0) ^ right.charCodeAt(i);
   return mismatch === 0;
 }
-export async function authToken(runtime: RuntimeSource, request: Request, env: WorkerEnv): Promise<string> {
-  return resolveRuntime(runtime).hashIdentity((request.headers.get('User-Agent') || 'null') + (env.KEY || DEFAULT_KEY) + administrator(env));
+const SESSION_LIFETIME = 86400;
+const encoder = new TextEncoder();
+
+async function sessionKey(env: WorkerEnv): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
+    'raw',
+    encoder.encode(JSON.stringify([env.KEY || DEFAULT_KEY, administrator(env)])),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify'],
+  );
 }
-export async function authenticated(runtime: RuntimeSource, request: Request, env: WorkerEnv): Promise<boolean> {
+
+function sessionPayload(request: Request, expires: string): Uint8Array<ArrayBuffer> {
+  return encoder.encode(`${expires}.${request.headers.get('User-Agent') || 'null'}`) as Uint8Array<ArrayBuffer>;
+}
+
+export async function authToken(_runtime: RuntimeSource, request: Request, env: WorkerEnv): Promise<string> {
+  const expires = String(Math.floor(Date.now() / 1000) + SESSION_LIFETIME);
+  const signature = await crypto.subtle.sign('HMAC', await sessionKey(env), sessionPayload(request, expires));
+  const hex = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${expires}.${hex}`;
+}
+
+export async function authenticated(_runtime: RuntimeSource, request: Request, env: WorkerEnv): Promise<boolean> {
   if (!administrator(env)) return false;
   const cookies = readCookies(request.headers.get('Cookie'), 'auth');
   if (!cookies.length) return false;
-  const expected = await authToken(runtime, request, env);
-  return cookies.some(token => equals(token, expected));
+  const now = Math.floor(Date.now() / 1000);
+  let hmacKey: CryptoKey | undefined;
+  for (const token of cookies) {
+    const match = /^(\d{10})\.([a-f0-9]{64})$/.exec(token);
+    if (!match) continue;
+    const expires = match[1]!;
+    const expNum = Number(expires);
+    if (expNum <= now || expNum > now + SESSION_LIFETIME + 60) continue;
+    const signature = Uint8Array.from(match[2]!.match(/../g)!, hex => parseInt(hex, 16));
+    hmacKey ??= await sessionKey(env);
+    if (await crypto.subtle.verify('HMAC', hmacKey, signature, sessionPayload(request, expires))) return true;
+  }
+  return false;
 }
 export function cookie(request: Request, token: string): string {
   const secure = new URL(request.url).protocol === 'https:';
-  return `auth=${token}; Path=/; Max-Age=${token ? 86400 : 0}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax`;
+  return `auth=${token}; Path=/; Max-Age=${token ? SESSION_LIFETIME : 0}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax`;
 }

@@ -1,11 +1,6 @@
 import type { Configuration } from '../../../shared/config';
-export function converterBaseURL(value: string): string {
-  const url = new URL(value);
-  if (!['https:','http:'].includes(url.protocol) || url.username || url.password) throw new Error('转换服务地址无效');
-  url.search = ''; url.hash = '';
-  url.pathname = url.pathname.replace(/\/(sub|version)\/?$/i, '').replace(/\/$/, '');
-  return url.href.replace(/\/$/, '');
-}
+import { converterBaseURL } from '../../../shared/tools';
+export { converterBaseURL };
 export interface VerifiedConverter { key: string; baseURL: string; config: string }
 export function converterKey(baseURL: string, config: string): string { return JSON.stringify([baseURL,config]); }
 export async function saveVerifiedConverter(verified: VerifiedConverter, current: () => string, read: () => Promise<Configuration>, write: (patch: Configuration) => Promise<unknown>): Promise<void> {

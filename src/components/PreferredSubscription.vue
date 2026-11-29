@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useToastMessage } from '../composables/useToast';
 import { vGlassDialog } from '../features/appearance/glassDialog';
-import { computed, ref, nextTick, onBeforeUnmount } from 'vue';
+import { computed, defineAsyncComponent, ref, nextTick, onBeforeUnmount } from 'vue';
 import type { Configuration } from '../../shared/config';
 import { group, subscriptionMode, setSubscriptionMode, type SubscriptionMode } from '../features/configuration/settings';
-import SubscriptionOptimizer from './SubscriptionOptimizer.vue';
-import SubscriptionApiImport from './SubscriptionApiImport.vue';
+import { downloadBlob } from '../features/tools/download';
 import SubscriptionChainProxy from './SubscriptionChainProxy.vue';
+const SubscriptionOptimizer = defineAsyncComponent(() => import('./SubscriptionOptimizer.vue'));
+const SubscriptionApiImport = defineAsyncComponent(() => import('./SubscriptionApiImport.vue'));
 const addresses = defineModel<string>('addresses', { required: true });
 const helper = ref('');
 const chainProxy = ref<InstanceType<typeof SubscriptionChainProxy> | null>(null);
@@ -15,7 +16,7 @@ const optimizing = ref(false);
 async function openOptimizer() { optimizing.value = true; await nextTick(); optimizerDialog.value?.showModal(); }
 function closeOptimizer() { optimizerDialog.value?.close(); optimizing.value = false; }
 onBeforeUnmount(closeOptimizer);
-function exportAddresses() { const url = URL.createObjectURL(new Blob([addresses.value],{type:'text/plain;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = 'prometheus-addresses.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+function exportAddresses() { downloadBlob(new Blob([addresses.value], { type: 'text/plain;charset=utf-8' }), 'prometheus-addresses.txt'); }
 
 const fileError = useToastMessage('error');
 async function upload(event: Event) {

@@ -46,8 +46,6 @@ legend { padding:0 8px; font-size:13px; font-weight:600; }
 .success { color:#267858; }
 :root[data-theme=dark] .error { color:#ffbbc5; background:#422531; border-color:#70404e; }
 :root[data-theme=dark] .success { color:#97d6bb; }
-.copy-row { display:flex; gap:10px; align-items:flex-start; }
-.copy-row button { flex-shrink:0; }
 details { border-top:1px solid var(--edge); padding-top:18px; margin-top:18px; }
 summary { cursor:pointer; font-size:13px; color:var(--ink); font-weight:600; padding:6px 0; }
 summary + * { margin-top:16px; }

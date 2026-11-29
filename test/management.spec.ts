@@ -226,3 +226,41 @@ it('encodes UTF-8 external subscription links safely, falls back when HOSTS is e
   expect(decoded).toContain('host=example.com');
   expect(decoded).not.toContain('undefined');
 });
+
+it('accepts signed session cookies on proxied admin routes and enforces SSRF, CSRF and POST rules', async () => {
+  const f = fixture();
+  const cookie = await login(f);
+
+  // POST /api/config returns saved config object directly
+  const savedRes = await f.request('/api/config', { 优选订阅生成: { SUBNAME: 'saved-inline' } }, cookie);
+  expect(savedRes.status).toBe(200);
+  const savedBody = await savedRes.json() as any;
+  expect(savedBody.success).toBe(true);
+  expect(savedBody.config?.优选订阅生成?.SUBNAME).toBe('saved-inline');
+
+  // SSRF validation on config URLs
+  expect((await f.request('/api/config', { 订阅转换配置: { SUBAPI: 'http://127.0.0.1:8080' } }, cookie)).status).toBe(400);
+  expect((await f.request('/api/config', { 订阅转换配置: { SUBCONFIG: 'http://169.254.169.254/latest' } }, cookie)).status).toBe(400);
+  expect((await f.request('/api/config', { 优选订阅生成: { SUB: 'http://localhost:3000' } }, cookie)).status).toBe(400);
+
+  // GET state mutation rejected
+  expect((await f.request('/logout', undefined, cookie)).status).toBe(405);
+  expect((await f.request('/test-entry/admin/init', undefined, cookie)).status).toBe(405);
+
+  // Sec-Fetch-Site cross-site write without Origin header rejected
+  const crossSiteCtx = createExecutionContext();
+  const crossSiteRes = await worker.fetch(new Request('https://example.com/api/config', {
+    method: 'POST',
+    headers: { Cookie: cookie, 'User-Agent': 'prometheus-test', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+    body: JSON.stringify({ 优选订阅生成: { SUBNAME: 'csrf' } }),
+  }), f.env as any, crossSiteCtx);
+  await waitOnExecutionContext(crossSiteCtx);
+  expect(crossSiteRes.status).toBe(403);
+
+  // Signed session cookie works on /test-entry/admin/getADDAPI (rejecting non-public URL with 400, not 302 login redirect)
+  const addApiRes = await f.request('/test-entry/admin/getADDAPI?url=http://127.0.0.1/list.txt', undefined, cookie);
+  expect(addApiRes.status).toBe(400);
+
+  // Unauthenticated /locations is rejected with 401
+  expect((await f.request('/locations')).status).toBe(401);
+});

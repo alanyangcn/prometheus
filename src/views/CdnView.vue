@@ -7,9 +7,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Configuration } from '../../shared/config';
 import { useConfigStore } from '../stores/config';
 import { snapshot } from '../stores/snapshot';
-import { group, prepareSettings } from '../features/configuration/settings';
+import { group, prepareSettings, readGroup } from '../features/configuration/settings';
 import ConfigFields from '../components/ConfigFields.vue';
-import { parseChainInput } from '../features/tools/chain';
+import { PROXY_PROTOCOLS, parseChainInput } from '../features/tools/chain';
 import type { ProxyResult } from '../features/tools/proxies';
 import { api } from '../api/client';
 const loading = ref(true), loadError = ref('');
@@ -17,7 +17,11 @@ const store = useConfigStore();
 const draft = ref<Configuration | null>(null);
 const busy = ref(false), error = useToastMessage('error'), message = useToastMessage('success');
 const verification = ref('');
-const verificationKey = computed(() => draft.value ? `${group(group(draft.value, '反代'), 'SOCKS5').启用}:${group(group(draft.value, '反代'), 'SOCKS5').账号}` : '');
+const verificationKey = computed(() => {
+  if (!draft.value) return '';
+  const s = readGroup(readGroup(draft.value, '反代'), 'SOCKS5');
+  return `${s.启用}:${s.账号}`;
+});
 const reverse = computed(() => draft.value ? group(draft.value, '反代') : {} as Configuration);
 const proxy = computed(() => group(reverse.value, 'SOCKS5'));
 const protocol = computed({get: () => String(proxy.value.启用 || 'socks5'), set: (value: string) => {proxy.value.启用 = value; verification.value = '';}});
@@ -39,7 +43,7 @@ const changed = computed(() => !!draft.value && JSON.stringify(draft.value.反�
 async function load() { loading.value = true; loadError.value = ''; try { const loaded = snapshot(await store.load()); draft.value = loaded; syncSavedVerification(loaded); } catch (cause) { loadError.value = cause instanceof Error ? cause.message : '加载失败'; } finally { loading.value = false; } }
 onMounted(load);
 onBeforeUnmount(() => dialog.value?.close());
-function cancel() { if (store.data) { const restored = snapshot(store.data); draft.value = restored; syncSavedVerification(restored); } else verification.value = ''; error.value = ''; message.value = ''; }
+function cancel() { if (store.data) { const restored = snapshot(store.data); draft.value = restored; syncSavedVerification(restored); } else verification.value = ''; error.value = ''; message.value = '已取消未保存的修改'; }
 async function save() {
   if (!draft.value || !changed.value || busy.value) return; error.value = ''; message.value = '';
   const rev = group(draft.value, '反代');
@@ -61,13 +65,13 @@ async function save() {
 <fieldset class="cdn-fields" :disabled="busy">
 <div class="cdn-row"><label for="cdn-mode">反代模式</label><select v-glass-select id="cdn-mode" v-model="accessMode"><option value="auto">PROXYIP</option><option value="other">其他代理</option></select></div>
 <div v-if="accessMode === 'auto'" class="cdn-row"><label for="cdn-ip">PROXYIP</label><div class="cdn-inline"><input id="cdn-ip" v-model="reverse.PROXYIP" :disabled="automatic" placeholder="proxy.example.com" /><label class="cdn-check"><input v-model="automatic" type="checkbox" />启用自动获取</label></div></div>
-<div v-else class="cdn-row"><label for="cdn-protocol">代理协议</label><div class="cdn-inline"><select v-glass-select id="cdn-protocol" v-model="protocol" class="protocol-select"><option v-for="value in ['socks5','http','https','turn','sstp']" :key="value">{{ value }}</option></select><span aria-hidden="true">://</span><input :value="String(proxy.账号 || '')" readonly aria-label="代理账号，点击验证" placeholder="user:password@127.0.0.1:1080" @click="openDialog('account')" @keydown.enter.prevent="openDialog('account')" /><label class="cdn-check"><input v-model="proxy.全局" type="checkbox" />启用全局代理</label></div></div>
+<div v-else class="cdn-row"><label for="cdn-protocol">代理协议</label><div class="cdn-inline"><select v-glass-select id="cdn-protocol" v-model="protocol" class="protocol-select"><option v-for="value in PROXY_PROTOCOLS" :key="value">{{ value }}</option></select><span aria-hidden="true">://</span><input :value="String(proxy.账号 || '')" readonly aria-label="代理账号，点击验证" placeholder="user:password@127.0.0.1:1080" @click="openDialog('account')" @keydown.enter.prevent="openDialog('account')" /><label class="cdn-check"><input v-model="proxy.全局" type="checkbox" />启用全局代理</label></div></div>
 <details v-if="accessMode === 'other' && !proxy.全局"><summary>代理目标白名单</summary><ConfigFields :model="proxy" :exclude="['启用','账号','全局']" prefix="cdn-target" /></details>
 </fieldset>
 <div class="cdn-footer form-footer"><div class="cdn-tools"><button type="button" class="secondary" @click="openDialog('help')">为什么需要反代？PROXYIP 又是什么？</button><button v-if="reverse.路径模板 !== undefined && (accessMode === 'auto' || ['socks5','http'].includes(protocol))" type="button" class="secondary" @click="openDialog('templates')">路径模板配置</button></div><span class="form-status" :class="{ dirty: changed }">{{ changed ? '有未保存的修改' : '配置已同步' }}</span><div class="actions"><button type="button" class="secondary" :disabled="busy || !changed" @click="cancel">取消</button><button :disabled="busy || !changed">{{ busy ? '保存中…' : '保存' }}</button></div></div>
 
 </form>
-<Teleport to="body"><dialog ref="dialog" v-glass-dialog class="cdn-dialog glass-dialog" @cancel="event => { if (modalBusy) event.preventDefault(); }"><div class="dialog-heading"><h2>{{ {account:'代理账号验证',templates:'路径模板配置',help:'为什么需要反代？PROXYIP 是什么？'}[dialogKind] }}</h2><button type="button" class="secondary" :disabled="modalBusy" aria-label="关闭" @click="dialog?.close()">×</button></div>
+<Teleport to="body"><dialog ref="dialog" v-glass-dialog class="cdn-dialog glass-dialog" @cancel="event => { if (modalBusy) event.preventDefault(); }" @click="event => { if (event.target === dialog && !modalBusy) dialog?.close(); }"><div class="dialog-heading"><h2>{{ {account:'代理账号验证',templates:'路径模板配置',help:'为什么需要反代？PROXYIP 是什么？'}[dialogKind] }}</h2><button type="button" class="secondary" :disabled="modalBusy" aria-label="关闭" @click="dialog?.close()">×</button></div>
 <template v-if="dialogKind === 'account'"><label for="cdn-account">{{ protocol.toUpperCase() }} 代理地址</label><input id="cdn-account" v-model="account" type="password" autocomplete="off" placeholder="user:password@host:port" :disabled="modalBusy" /><button type="button" :disabled="modalBusy || !account.trim()" @click="verifyAccount">{{ modalBusy ? '验证中…' : '验证并填入' }}</button><p>验证通过后填入表单，点击页面“保存”后生效。</p></template>
 <template v-else-if="dialogKind === 'templates'"><p>模板使用 <code v-text="'{{IP:PORT}}'" /> 作为代理地址占位符，保存时去掉开头的斜线。</p><ConfigFields :model="group(reverse,'路径模板')" prefix="cdn-template" /><button type="button" class="secondary" @click="dialog?.close()">完成，返回表单保存</button></template>
 

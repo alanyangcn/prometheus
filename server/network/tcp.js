@@ -331,7 +331,15 @@ runtime.forwardataTCP = async function forwardataTCP(host, portNum, rawData, ws,
         }
     }
     remoteConnWrapper.retryConnect = async () => connecttoPry(!已通过代理发送首包);
-    if (ctx代理类型 && (ctx代理全局 || runtime.SOCKS5白名单.some(p => new RegExp(`^${String(p).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i').test(host)))) {
+    if (ctx代理类型 && (ctx代理全局 || (() => {
+        const list = runtime.SOCKS5白名单;
+        if (!Array.isArray(list) || !list.length) return false;
+        if (runtime._whitelistSrc !== list) {
+            runtime._whitelistSrc = list;
+            runtime._whitelistRe = list.map(p => new RegExp(`^${String(p).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i'));
+        }
+        return runtime._whitelistRe.some(re => re.test(host));
+    })())) {
         runtime.log(`[TCP转发] 启用 SOCKS5/HTTP/HTTPS/TURN/SSTP 全局代理`);
         try {
             await connecttoPry();

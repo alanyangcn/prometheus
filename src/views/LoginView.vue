@@ -86,7 +86,6 @@ async function login() {
 .login-submit:hover { background: linear-gradient(180deg,#5298f0,#327ddd); box-shadow: inset 0 1px 1px #ffffff66, 0 8px 22px #357bd338; }
 .login-submit:active { transform: scale(.985); }
 .login-submit svg { width: 18px; height: 18px; }
-.login-error { color: #aa4652; background: #fff0f080; border: 1px solid #ffffff80; border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.6; margin: 12px 0 0; overflow-wrap: anywhere; }
 .login-footnote { display: flex; justify-content: center; align-items: center; gap: 6px; color: #8090a6; font-size: 11px; margin: 23px 0 0; }
 .login-footnote svg { width: 14px; height: 14px; }
 .scene-caption { color: #8795a9; font-family: Georgia, serif; font-style: italic; font-size: 12px; letter-spacing: .02em; text-align: center; margin: 24px 0 0; }
@@ -104,7 +103,6 @@ async function login() {
 :global(:root[data-theme=dark] .login-description) , :global(:root[data-theme=dark] .password-field label) { color: #a0b2cb; }
 :global(:root[data-theme=dark] .password-control) { background: #0b192533; border-color: #ffffff26; }
 :global(:root[data-theme=dark] .password-control:focus-within) { border-color: #7f9ed2; background: #18273966; }
-:global(:root[data-theme=dark] .login-error) { background: #8a394533; border-color: #ed8b9930; color: #ffbdc5; }
 @media (max-width: 480px) { .login-scene { padding-left: 20px; padding-right: 20px; } .login-glass { padding: 32px 24px 24px; border-radius: 30px; } .orb-blue { width: 110vw; height: 110vw; top: 30%; left: -45%; } .orb-lilac { width: 100vw; height: 100vw; top: -5%; right: -35%; } }
 @media (prefers-reduced-transparency: reduce) { .login-glass::before { backdrop-filter: none; -webkit-backdrop-filter: none; background: #f1f5fc; } :global(:root[data-theme=dark] .login-glass::before) { background: #1c2b3c; } }
 @media (prefers-reduced-motion: reduce) { .login-submit, .password-control { transition: none; } .login-spinner { animation: none; } }

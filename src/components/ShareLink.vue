@@ -2,11 +2,11 @@
 import { onBeforeUnmount, ref, useId, watch } from 'vue';
 import { vGlassDialog } from '../features/appearance/glassDialog';
 import { showToast, useToastMessage } from '../composables/useToast';
-import QRCode from 'qrcode';
+import { downloadBlob } from '../features/tools/download';
 const props = defineProps<{ label: string; url: string; importUrl?: string; filename?: string; copyButton?: boolean }>();
 const linkInput = ref<HTMLInputElement | null>(null);
 const qr = ref(''); const opened = ref(false); const generating = ref(false);
-const qrDialog = ref<HTMLDialogElement | null>(null); const titleId = useId();
+const qrDialog = ref<HTMLDialogElement | null>(null); const titleId = useId(); const inputId = useId();
 let generation = 0;
 onBeforeUnmount(() => { generation++; qrDialog.value?.close(); }); const error = useToastMessage('error'); const downloading = ref(false);
 watch(() => props.url, () => { generation++; qr.value = ''; generating.value = false; qrDialog.value?.close(); opened.value = false; });
@@ -26,6 +26,7 @@ async function showQr() {
   const current = ++generation;
   generating.value = true;
   try {
+    const { default: QRCode } = await import('qrcode');
     const image = await QRCode.toDataURL(props.url, { width: 320, margin: 2, errorCorrectionLevel: 'M' });
     if (current === generation) qr.value = image;
   } catch {
@@ -36,13 +37,12 @@ async function download() {
   downloading.value = true; error.value = '';
   try {
     const response = await fetch(props.url); if (!response.ok) throw new Error(`下载失败 (${response.status})`);
-    const url = URL.createObjectURL(await response.blob()); const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = props.filename || 'node.txt'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(await response.blob(), props.filename || 'node.txt');
   } catch (e) { error.value = e instanceof Error ? e.message : '下载失败'; } finally { downloading.value = false; }
 }
 </script>
 <template>
-  <div class="field"><div class="share-label"><label>{{ label }}</label><slot name="label-action" /></div><div :class="{ 'link-copy-row': copyButton }"><input ref="linkInput" :value="url" readonly :aria-label="`${label}，点击复制`" title="点击复制链接" @click="copy" @keydown.enter.prevent="copy" @keydown.space.prevent="copy" /><button v-if="copyButton" type="button" class="secondary link-copy-button" :aria-label="`复制${label}`" title="复制链接" :disabled="!url" @click="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></button></div>
+  <div class="field"><div class="share-label"><label :for="inputId">{{ label }}</label><slot name="label-action" /></div><div :class="{ 'link-copy-row': copyButton }"><input :id="inputId" ref="linkInput" :value="url" readonly :aria-label="`${label}，点击复制`" title="点击复制链接" @click="copy" @keydown.enter.prevent="copy" @keydown.space.prevent="copy" /><button v-if="copyButton" type="button" class="secondary link-copy-button" :aria-label="`复制${label}`" title="复制链接" :disabled="!url" @click="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></button></div>
     <div class="actions"><button type="button" class="secondary" aria-haspopup="dialog" :aria-expanded="opened" :disabled="!url" @click="showQr">二维码</button><a v-if="importUrl" :href="importUrl">导入客户端</a><button v-if="filename" type="button" class="secondary" :disabled="downloading" @click="download">下载配置</button></div>
     <Teleport to="body"><dialog ref="qrDialog" v-glass-dialog class="glass-dialog qr-dialog" :aria-labelledby="titleId" @close="opened = false" @click="event => { if (event.target === qrDialog) qrDialog?.close(); }">
       <div class="qr-heading"><h2 :id="titleId">{{ label }}二维码</h2><button type="button" class="secondary" aria-label="关闭二维码" @click="qrDialog?.close()">×</button></div>

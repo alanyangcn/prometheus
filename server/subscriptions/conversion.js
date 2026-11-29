@@ -587,6 +587,9 @@ runtime.fetchSubscriptionSource = async function 获取优选订阅生成器数�
         格式化HOST = `https://${格式化HOST}`;
     try {
         const url = new URL(格式化HOST);
+        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || (runtime.isPublicHost && !runtime.isPublicHost(url.hostname))) {
+            throw new Error('需要公共 HTTP/HTTPS 地址');
+        }
         格式化HOST = url.origin;
     }
     catch (error) {
@@ -598,7 +601,8 @@ runtime.fetchSubscriptionSource = async function 获取优选订阅生成器数�
     try {
         const response = await fetch(优选订阅生成器URL, {
             headers: { 'User-Agent': runtime.汇聚订阅_UA + ' Uid/0x' + uid + ' Version/' + runtime.protocolVersion },
-            ...(strict ? { signal: AbortSignal.timeout(8000), redirect: 'manual' } : {})
+            signal: AbortSignal.timeout(8000),
+            redirect: 'manual'
         });
         if (!response.ok) {
             if (strict) throw new Error('订阅生成器请求失败');
@@ -684,11 +688,15 @@ runtime.fetchAddressSources = async function 请求优选API(urls, 默认端口 
             return;
         }
         try {
+            const parsedSource = new URL(urlWithoutHash);
+            if (!['https:', 'http:'].includes(parsedSource.protocol) || parsedSource.username || parsedSource.password || (runtime.isPublicHost && !runtime.isPublicHost(parsedSource.hostname))) {
+                return;
+            }
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 超时时间);
             let response, buffer;
             try {
-                response = await fetch(urlWithoutHash, { signal: controller.signal, headers: { 'User-Agent': runtime.汇聚订阅_UA + ' Uid/0x' + uid + ' Version/' + runtime.protocolVersion } });
+                response = await fetch(urlWithoutHash, { signal: controller.signal, redirect: 'manual', headers: { 'User-Agent': runtime.汇聚订阅_UA + ' Uid/0x' + uid + ' Version/' + runtime.protocolVersion } });
                 if (!response.ok)
                     return;
                 buffer = await response.arrayBuffer();

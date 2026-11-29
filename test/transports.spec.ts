@@ -49,7 +49,7 @@ describe('Transport compatibility and connection isolation', () => {
     expect(response.status).toBe(101);
     const client = response.webSocket!; client.accept();
     const incoming = new Promise<Uint8Array>((resolve, reject) => {
-      client.addEventListener('message', event => {
+      client.addEventListener('message', (event: MessageEvent) => {
         const data = event.data;
         if (data instanceof Blob) void data.arrayBuffer().then(buffer => resolve(new Uint8Array(buffer)), reject);
         else resolve(new Uint8Array(data as ArrayBuffer));

@@ -1,13 +1,17 @@
 import type { Configuration } from '../../../shared/config';
 export type SubscriptionMode = 'random' | 'custom' | 'generator';
+export function readGroup(config: Configuration, key: string): Configuration {
+  const value = config[key];
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
 export function group(config: Configuration, key: string): Configuration {
   const value = config[key];
   if (value && typeof value === 'object' && !Array.isArray(value)) return value;
   const created: Configuration = {}; config[key] = created; return created;
 }
 export function subscriptionMode(config: Configuration): SubscriptionMode {
-  const sub = group(config, '优选订阅生成');
-  return sub.local === false ? 'generator' : group(sub, '本地IP库').随机IP === false ? 'custom' : 'random';
+  const sub = readGroup(config, '优选订阅生成');
+  return sub.local === false ? 'generator' : readGroup(sub, '本地IP库').随机IP === false ? 'custom' : 'random';
 }
 export function setSubscriptionMode(config: Configuration, mode: SubscriptionMode) {
   const sub = group(config, '优选订阅生成'); sub.local = mode !== 'generator';

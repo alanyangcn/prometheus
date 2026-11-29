@@ -20,6 +20,8 @@ coverage/
 # Scratch and generated diagnostics
 /work/
 /tmp/
+prometheus-*-ips.txt
+scripts/refresh-local-global-ips.py
 *.log
 npm-debug.log*
 pnpm-debug.log*

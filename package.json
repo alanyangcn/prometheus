@@ -9,7 +9,7 @@
     "test": "vitest run && node --test test/embedded-build.node.mjs",
     "cf-typegen": "wrangler types",
     "build": "pnpm run typecheck && vite build",
-    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.worker.json",
+    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.worker.json && tsc -p test/tsconfig.json --noEmit",
     "preview": "vite preview",
     "build:single": "pnpm run build && node build/single-file.mjs",
     "test:single": "pnpm run build:single && node --test test/frontend-build.node.mjs test/single-file-artifact.node.mjs"

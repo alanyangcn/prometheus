@@ -43,14 +43,12 @@ onBeforeUnmount(() => dialog.value?.close());
 .reset-dialog button.confirm-reset:hover { background: linear-gradient(180deg,#ed7a7f,#df5963); }
 .reset-dialog button.secondary { background: #ffffff66; color: #60718c; border: 1px solid #ffffffb3; }
 .reset-dialog button.secondary:hover { background: #ffffff99; }
-.reset-dialog .reset-error { color: #aa4652; }
 :global(:root[data-theme=dark] .reset-dialog) { color: #e5edf8; border-color: #ffffff26; }
 :global(:root[data-theme=dark] .reset-dialog::before) { background: linear-gradient(145deg,#24374ae6,#182536d9 60%,#273149e6); box-shadow: inset 0 1px 2px #ffffff30; }
 :global(:root[data-theme=dark] .reset-dialog::after) { opacity: .35; }
 :global(:root[data-theme=dark] .reset-dialog p) { color: #a0b2cb; }
 :global(:root[data-theme=dark] .reset-dialog .reset-question) { color: #d3deed; }
 :global(:root[data-theme=dark] .reset-dialog button.secondary) { background: #ffffff0a; border-color: #ffffff20; color: #a8b9d4; }
-:global(:root[data-theme=dark] .reset-dialog .reset-error) { color: #ffbdc5; }
 @media (max-width: 480px) { .reset-dialog { padding: 25px; border-radius: 26px; } }
 @media (prefers-reduced-transparency: reduce) { .reset-dialog::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: #f1f5fc; } :global(:root[data-theme=dark] .reset-dialog::before) { background: #1c2b3c; } }
 </style>

@@ -8,18 +8,15 @@ const cleanups = new WeakMap<HTMLDialogElement, () => void>();
 export const vGlassDialog: ObjectDirective<HTMLDialogElement> = {
   mounted(element) {
     let detach: (() => void) | undefined;
-    const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
     const update = () => {
-      if (element.open && !transparency.matches) detach ??= attachLiquidGlass(element);
+      if (element.open) detach ??= attachLiquidGlass(element);
       else { detach?.(); detach = undefined; }
     };
     const observer = new MutationObserver(update);
     observer.observe(element, { attributes: true, attributeFilter: ['open'] });
-    transparency.addEventListener('change', update);
     update();
     cleanups.set(element, () => {
       observer.disconnect();
-      transparency.removeEventListener('change', update);
       detach?.();
     });
   },

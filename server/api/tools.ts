@@ -1,25 +1,10 @@
 // GPL-2.0; contributor copyrights: see THIRD_PARTY_NOTICES.md.
-import { converterBaseURL } from '../../src/features/tools/converter';
-import { normalizeIP } from '../../src/features/tools/ip';
+import { converterBaseURL, isPublicHost, normalizeIP } from '../../shared/tools';
 import type { WorkerEnv } from '../env';
 import type { TunnelRuntime } from '../types';
+export { isPublicHost };
 const PREFIX = '/api/tools/';
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-export function isPublicHost(hostname: string): boolean {
-  const host = hostname.replace(/\.$/, '').toLowerCase();
-  if (!host || !host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.startsWith('[')) {
-    return false;
-  }
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
-    const parts = host.split('.').map(Number);
-    if (parts.some(part => part > 255)) return false;
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224) {
-      return false;
-    }
-  }
-  return true;
-}
 function isValidIP(value: string): boolean {
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) {
     const parts = value.split('.').map(Number);
@@ -63,12 +48,12 @@ export async function tools(request: Request, env: WorkerEnv, runtime: TunnelRun
     }
     if (action === 'converter-presets') {
       const source = 'https://raw.githubusercontent.com/cmliu/cmliu/main/SUBCONFIG.json';
-      const value = await (await remote(source)).json() as unknown;
+      const value = await (await remote(source, { cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit)).json() as unknown;
       if (!Array.isArray(value)) throw new Error('预设列表无效');
       return reply(value.filter(row => row && typeof row.label === 'string' && Array.isArray(row.options)).map(row => ({ label: row.label, options: row.options.filter((option: Record<string, unknown>) => option && typeof option.label === 'string' && typeof option.value === 'string') })));
     }
     if (action === 'converter-list') {
-      const list = await (await remote('https://raw.githubusercontent.com/cmliu/cmliu/main/SUBAPI.json')).json() as unknown;
+      const list = await (await remote('https://raw.githubusercontent.com/cmliu/cmliu/main/SUBAPI.json', { cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit)).json() as unknown;
       if (!Array.isArray(list)) throw new Error('转换服务列表无效');
       return reply(list.filter(item => item && typeof item.label === 'string' && typeof item.value === 'string' && /^https?:\/\//.test(item.value)).slice(0, 100));
     }

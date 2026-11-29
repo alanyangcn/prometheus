@@ -4,9 +4,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { useTheme } from './composables/useTheme';
 import { useToastMessage } from './composables/useToast';
 import { useSessionStore } from './stores/session';
+import { useConfigStore } from './stores/config';
 import AppToast from './components/AppToast.vue';
 import ResetConfiguration from './components/ResetConfiguration.vue';
-const route = useRoute(), router = useRouter(), session = useSessionStore();
+const route = useRoute(), router = useRouter(), session = useSessionStore(), configStore = useConfigStore();
 const { dark, toggleTheme } = useTheme();
 const menuOpen = ref(false), pageVersion = ref(0);
 const resetDialog = ref<InstanceType<typeof ResetConfiguration> | null>(null);
@@ -28,14 +29,14 @@ onMounted(() => document.addEventListener('keydown', closeMenu));
 onUnmounted(() => document.removeEventListener('keydown', closeMenu));
 function configurationReset() { pageVersion.value++; notice.value = '配置已重置为默认值'; }
 async function logout() {
-  try { await session.logout(); await router.push('/spark'); }
+  try { await session.logout(); configStore.clear(); await router.push('/spark'); }
   catch (cause) { error.value = cause instanceof Error ? cause.message : '退出失败'; }
 }
 </script>
 <template>
   <AppToast />
   <div v-if="isLogin" class="login-shell"><RouterView /></div>
-  <div v-else class="shell illumination-shell" :class="{ 'menu-open': menuOpen }">
+  <div v-else-if="session.state.authenticated" class="shell illumination-shell" :class="{ 'menu-open': menuOpen }">
     <a class="skip-link" href="#workspace-main">跳到页面内容</a>
     <button v-if="menuOpen" type="button" class="sidebar-backdrop secondary" aria-label="关闭导航菜单" @click="menuOpen = false" />
     <aside id="management-sidebar" class="workspace-sidebar" :inert="!session.state.authenticated">

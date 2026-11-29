@@ -13,6 +13,13 @@ export default defineConfig({
         photography: fileURLToPath(new URL('./index.html', import.meta.url)),
         management: fileURLToPath(new URL('./admin.html', import.meta.url)),
       },
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/vue/') || id.includes('/node_modules/@vue/') || id.includes('/node_modules/vue-router/') || id.includes('/node_modules/pinia/')) {
+            return 'vendor';
+          }
+        },
+      },
     },
   } } },
 });

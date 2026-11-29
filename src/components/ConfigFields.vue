@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Configuration, JsonValue } from '../../shared/config';
 defineOptions({ name: 'ConfigFields' });
 const props = defineProps<{ model: Configuration; prefix?: string; exclude?: string[]; disabled?: string[] }>();
 const choices: Record<string, string[]> = { '协议类型': ['vless', 'trojan', 'ss'], '传输协议': ['ws', 'grpc', 'xhttp'], 'gRPC模式': ['gun', 'multi'], '加密方式': ['aes-128-gcm', 'aes-256-gcm'], 'Fingerprint': ['chrome', 'firefox', 'safari', 'ios', 'android', 'edge', '360', 'qq', 'random', 'randomized'], 'TLS分片': ['', 'Shadowrocket', 'Happ'], 'ALPN': ['', 'h3', 'h2', 'http/1.1', 'h3,h2', 'h2,http/1.1', 'h3,h2,http/1.1'] };
 const readonly = new Set(['TIME', 'HOST', 'UUID', 'LINK', '完整节点路径', '加载时间', 'TOKEN']);
+const visibleEntries = computed(() => Object.entries(props.model).filter(([key]) => !props.exclude?.includes(key)));
 function isObject(value: JsonValue): value is Configuration { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function update(key: string, event: Event) {
   const input = event.target as HTMLInputElement;
@@ -15,7 +17,7 @@ function update(key: string, event: Event) {
 }
 </script>
 <template>
-  <template v-for="(value, key) in Object.fromEntries(Object.entries(model).filter(([key]) => !exclude?.includes(key)))" :key="key">
+  <template v-for="[key, value] in visibleEntries" :key="key">
     <fieldset v-if="isObject(value)" class="config-group">
       <legend>{{ key }}</legend>
       <ConfigFields :model="value" :prefix="`${prefix || 'config'}-${key}`" />

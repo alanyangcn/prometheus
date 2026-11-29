@@ -11,7 +11,7 @@ runtime.recordLog = async function 请求日志记录(env, request, 访问IP, �
         const 客户端UA = request.headers.get('User-Agent') || 'Unknown';
         const 日志内容 = { TYPE: 请求类型, IP: 访问IP, ASN: `AS${(request.cf || {}).asn || '0'} ${(request.cf || {}).asOrganization || 'Unknown'}`, CC: `${(request.cf || {}).country || 'N/A'} ${(request.cf || {}).city || 'N/A'}`, URL: 脱敏URL, UA: 客户端UA, TIME: 当前时间.getTime() };
         let 日志数组 = [];
-        const 现有日志 = await env.STORAGE.get('log.json'), 最大字节数 = 4 * 1024 * 1024;
+        const 现有日志 = await env.STORAGE.get('log.json'), 最大字节数 = 256 * 1024, 最大条数 = 200;
         if (现有日志) {
             try {
                 const 解析结果 = JSON.parse(现有日志);
@@ -29,13 +29,15 @@ runtime.recordLog = async function 请求日志记录(env, request, 访问IP, �
             }
         }
         日志数组.push(日志内容);
+        if (日志数组.length > 最大条数)
+            日志数组.splice(0, 日志数组.length - 最大条数);
         const 编码器 = runtime.textEncoder || new TextEncoder();
-        let 序列化日志 = JSON.stringify(日志数组, null, 2);
+        let 序列化日志 = JSON.stringify(日志数组);
         let 当前字节 = 编码器.encode(序列化日志).byteLength;
         while (当前字节 > 最大字节数 && 日志数组.length > 1) {
             const 预估移除数 = Math.max(1, Math.ceil(((当前字节 - 最大字节数) / 当前字节) * 日志数组.length));
             日志数组.splice(0, Math.min(日志数组.length - 1, 预估移除数));
-            序列化日志 = JSON.stringify(日志数组, null, 2);
+            序列化日志 = JSON.stringify(日志数组);
             当前字节 = 编码器.encode(序列化日志).byteLength;
         }
         await env.STORAGE.put('log.json', 序列化日志);

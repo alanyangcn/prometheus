@@ -1,8 +1,12 @@
 import { tools } from './tools';
+import { isPublicHttpUrl } from '../../shared/tools';
 import type { WorkerEnv } from '../env';
 import type { TunnelRuntime } from '../types';
 import type { Configuration, JsonValue } from '../../shared/config';
-import { administrator, authenticated, authToken, cookie, identity, type RuntimeSource } from '../auth/session';
+import { administrator, authenticated, authToken, cookie, equals, identity, type RuntimeSource } from '../auth/session';
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
 
 function json(value: unknown, status = 200, headers?: HeadersInit): Response {
   const response = Response.json(value, { status, headers });
@@ -52,6 +56,94 @@ function validateConfig(update: Configuration, baseline: Configuration): void {
   if (socks5.启用 !== undefined && socks5.启用 !== null && socks5.启用 !== false && !['socks5', 'http', 'https', 'turn', 'sstp'].includes(String(socks5.启用).toLowerCase())) {
     throw new Error('不支持的上游代理协议');
   }
+  if (typeof preferred.SUB === 'string' && preferred.SUB.trim()) {
+    const rawSub = preferred.SUB.trim().replace(/^sub:\/\//i, 'https://').split('#')[0].split('?')[0];
+    const subUrl = /^https?:\/\//i.test(rawSub) ? rawSub : `https://${rawSub}`;
+    if (!isPublicHttpUrl(subUrl)) throw new Error('优选订阅生成器地址无效');
+  }
+  const conversion = object(update.订阅转换配置) ? update.订阅转换配置 : {};
+  if (typeof conversion.SUBAPI === 'string' && conversion.SUBAPI.trim() && !isPublicHttpUrl(conversion.SUBAPI.trim())) {
+    throw new Error('订阅转换后端地址必须为公共 HTTP/HTTPS 地址');
+  }
+  if (typeof conversion.SUBCONFIG === 'string' && conversion.SUBCONFIG.trim() && !isPublicHttpUrl(conversion.SUBCONFIG.trim())) {
+    throw new Error('订阅转换配置地址必须为公共 HTTP/HTTPS 地址');
+  }
+}
+
+async function runProxyCheck(runtime: TunnelRuntime, request: Request, protocol: string, address: string): Promise<Response> {
+  const startTime = Date.now();
+  let result: Record<string, unknown>;
+  try {
+    const parsed = await runtime.parseProxyAddress(address, runtime.proxyDefaultPort(protocol));
+    const { username, hostname, port } = parsed;
+    const masked = username ? `${username}:***@${hostname}:${port}` : `${hostname}:${port}`;
+    try {
+      const checkHost = 'cloudflare.com';
+      const checkPort = 443;
+      const tcpConnector = runtime.创建请求TCP连接器(request);
+      let tcpSocket: { close?: () => Promise<void> | void } | null = null;
+      let tlsSocket: { handshake: () => Promise<void>; write: (d: Uint8Array) => Promise<void>; read: () => Promise<Uint8Array | null>; close: () => void } | null = null;
+      try {
+        tcpSocket = protocol === 'socks5'
+          ? await runtime.socks5Connect(checkHost, checkPort, new Uint8Array(0), tcpConnector, parsed)
+          : protocol === 'turn'
+            ? await runtime.turnConnect(parsed, checkHost, checkPort, tcpConnector)
+            : protocol === 'sstp'
+              ? await runtime.sstpConnect(parsed, checkHost, checkPort, tcpConnector)
+              : (protocol === 'https' && runtime.isIPHostname(hostname)
+                ? await runtime.httpsConnect(checkHost, checkPort, new Uint8Array(0), tcpConnector, parsed)
+                : await runtime.httpConnect(checkHost, checkPort, new Uint8Array(0), protocol === 'https', tcpConnector, parsed));
+        if (!tcpSocket) throw new Error('无法连接到代理服务器');
+        tlsSocket = new runtime.TlsClient(tcpSocket, { serverName: checkHost, insecure: true });
+        await tlsSocket!.handshake();
+        await tlsSocket!.write(textEncoder.encode(`GET /cdn-cgi/trace HTTP/1.1\r\nHost: ${checkHost}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n`));
+        let responseBuffer = new Uint8Array(0);
+        let headerEndIndex = -1;
+        let contentLength: number | null = null;
+        let chunked = false;
+        const maxResponseBytes = 64 * 1024;
+        while (responseBuffer.length < maxResponseBytes) {
+          const value = await tlsSocket!.read();
+          if (!value) break;
+          if (value.byteLength === 0) continue;
+          responseBuffer = runtime.拼接字节数据(responseBuffer, value);
+          if (headerEndIndex === -1) {
+            const crlfcrlf = responseBuffer.findIndex((_, i) => i < responseBuffer.length - 3 && responseBuffer[i] === 0x0d && responseBuffer[i + 1] === 0x0a && responseBuffer[i + 2] === 0x0d && responseBuffer[i + 3] === 0x0a);
+            if (crlfcrlf !== -1) {
+              headerEndIndex = crlfcrlf + 4;
+              const headers = textDecoder.decode(responseBuffer.slice(0, headerEndIndex));
+              const statusLine = headers.split('\r\n')[0] || '';
+              const statusMatch = statusLine.match(/HTTP\/\d\.\d\s+(\d+)/);
+              const statusCode = statusMatch ? parseInt(statusMatch[1], 10) : NaN;
+              if (!Number.isFinite(statusCode) || statusCode < 200 || statusCode >= 300) throw new Error(`代理检测请求失败: ${statusLine || '无效响应'}`);
+              const lengthMatch = headers.match(/\r\nContent-Length:\s*(\d+)/i);
+              if (lengthMatch) contentLength = parseInt(lengthMatch[1], 10);
+              chunked = /\r\nTransfer-Encoding:\s*chunked/i.test(headers);
+            }
+          }
+          if (headerEndIndex !== -1 && contentLength !== null && responseBuffer.length >= headerEndIndex + contentLength) break;
+          if (headerEndIndex !== -1 && chunked && textDecoder.decode(responseBuffer).includes('\r\n0\r\n\r\n')) break;
+        }
+        if (headerEndIndex === -1) throw new Error('代理检测响应头过长或无效');
+        const responseText = textDecoder.decode(responseBuffer);
+        const ip = responseText.match(/(?:^|\n)ip=(.*)/)?.[1];
+        const loc = responseText.match(/(?:^|\n)loc=(.*)/)?.[1];
+        if (!ip || !loc) throw new Error('代理检测响应无效');
+        result = { success: true, proxy: `${protocol}://${masked}`, ip, loc, responseTime: Date.now() - startTime };
+      } finally {
+        try {
+          if (tlsSocket) tlsSocket.close();
+          else await tcpSocket?.close?.();
+        } catch {}
+      }
+    } catch (error) {
+      result = { success: false, error: error instanceof Error ? error.message : String(error), proxy: `${protocol}://${masked}`, responseTime: Date.now() - startTime };
+    }
+  } catch (err) {
+    const maskedRaw = String(address || '').replace(/:[^@/]*@/, ':***@');
+    result = { success: false, error: err instanceof Error ? err.message : String(err), proxy: `${protocol}://${maskedRaw}`, responseTime: Date.now() - startTime };
+  }
+  return json(result, 200);
 }
 async function body(request: Request): Promise<unknown> {
   const text = await request.text();
@@ -67,6 +159,8 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
   if (write) {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return json({ error: '拒绝跨站请求' }, 403);
+    const secFetchSite = request.headers.get('Sec-Fetch-Site');
+    if (!origin && secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') return json({ error: '拒绝跨站请求' }, 403);
     if (!['POST', 'PUT'].includes(request.method)) return json({ error: '不支持此方法' }, 405);
   }
   if (path === '/api/session') return json({ configured: !!administrator(env), authenticated: await authenticated(runtimeSource, request, env), storage: !!env.STORAGE });
@@ -81,24 +175,31 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
         password = object(data) ? data.password : null;
       } else password = new URLSearchParams(await request.text()).get('password');
     } catch { return json({ error: '无效的登录请求' }, 400); }
-    if (typeof password !== 'string' || password !== administrator(env).replace(/[\r\n]/g, '')) return json({ error: '密码错误' }, 401);
+    if (typeof password !== 'string' || !equals(password, administrator(env).replace(/[\r\n]/g, ''))) return json({ error: '密码错误' }, 401);
+    const runtime: TunnelRuntime = typeof runtimeSource === 'function' ? runtimeSource() : runtimeSource;
+    ctx.waitUntil(runtime.recordLog(env, request, request.headers.get('CF-Connecting-IP') || 'unknown', 'Admin_Login').catch(() => {}));
     return json({ success: true }, 200, { 'Set-Cookie': cookie(request, await authToken(runtimeSource, request, env)) });
   }
   if (path === '/api/logout' || originalPath === '/logout') {
-    if (path === '/api/logout' && !write) return json({ error: '请使用 POST' }, 405);
+    if (!write) return json({ error: '请使用 POST' }, 405);
     return json({ success: true }, 200, { 'Set-Cookie': cookie(request, '') });
   }
-  const known = ['/api/config', '/api/config/reset', '/api/addresses', '/api/logs', '/api/proxy-check'];
+  const known = ['/api/config', '/api/config/reset', '/api/addresses', '/api/logs', '/api/proxy-check', '/admin/check', '/admin/getADDAPI', '/locations'];
   if (!known.includes(path) && !path.startsWith('/api/tools/')) return null;
   if (!await authenticated(runtimeSource, request, env)) return json({ error: '请先登录' }, 401);
+  if (path === '/locations') {
+    const upstream = await fetch('https://speed.cloudflare.com/locations', {
+      headers: { Referer: 'https://speed.cloudflare.com/' },
+      signal: AbortSignal.timeout(5000),
+      cf: { cacheTtl: 3600, cacheEverything: true },
+    } as RequestInit);
+    return new Response(upstream.body, { status: upstream.status, headers: { 'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
   if (!env.STORAGE) return json({ error: '请绑定 STORAGE 命名空间' }, 503);
   const runtime: TunnelRuntime = typeof runtimeSource === 'function' ? runtimeSource() : runtimeSource;
   const id = await identity(runtime, env, url.hostname);
   const record = (event: string) => {
-    ctx.waitUntil((async () => {
-      const config = runtime.config_JSON || await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null');
-      await runtime.recordLog(env, request, request.headers.get('CF-Connecting-IP') || 'unknown', event, config);
-    })().catch(() => {}));
+    ctx.waitUntil(runtime.recordLog(env, request, request.headers.get('CF-Connecting-IP') || 'unknown', event).catch(() => {}));
   };
   try {
     if (path.startsWith('/api/tools/')) return tools(request, env, runtime, ctx);
@@ -108,19 +209,35 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       if (!object(data) || !['socks5', 'http', 'https', 'turn', 'sstp'].includes(String(data.type)) || typeof data.address !== 'string') throw new Error('无效的代理设置');
       const parsed = runtime.parseProxyAddress(data.address, runtime.proxyDefaultPort(String(data.type)));
       if (!parsed.hostname || !Number.isInteger(parsed.port) || parsed.port < 1 || parsed.port > 65535) throw new Error('代理地址或端口无效');
-      const target = new URL(request.url); target.pathname = '/admin/check'; target.search = '';
-      target.searchParams.set(String(data.type), data.address);
-      return runtime.worker.fetch(new Request(target, { headers: request.headers }), env, { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext);
+      return runProxyCheck(runtime, request, String(data.type), data.address);
+    }
+    if (path === '/admin/check') {
+      const protocol = ['socks5', 'http', 'https', 'turn', 'sstp'].find(type => url.searchParams.has(type)) || null;
+      if (!protocol) return json({ error: '缺少代理参数' }, 400);
+      return runProxyCheck(runtime, request, protocol, url.searchParams.get(protocol) || '');
+    }
+    if (path === '/admin/getADDAPI') {
+      const targetUrl = url.searchParams.get('url');
+      if (!targetUrl) return json({ success: false, data: [] }, 403);
+      if (!isPublicHttpUrl(targetUrl)) throw new Error('需要公共 HTTP/HTTPS 地址');
+      const uid = await runtime.hashIdentity(id.uuid + id.host);
+      const fetched = await runtime.fetchAddressSources([targetUrl], url.searchParams.get('port') || '443', uid);
+      const list = (fetched[0].length > 0 ? fetched[0] : fetched[1]).map((item: string) =>
+        item.replace(/#(.+)$/, (_: string, remark: string) => {
+          try { return '#' + decodeURIComponent(remark); } catch { return '#' + remark; }
+        }),
+      );
+      return json({ success: true, data: list }, 200);
     }
     if (path === '/api/config/reset') {
-      if (!write && originalPath !== '/admin/init') return json({ error: '请使用 POST' }, 405);
+      if (!write) return json({ error: '请使用 POST' }, 405);
       const config = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null', true);
       record('Init_Config');
       return json(config);
     }
     if (path === '/api/config') {
       const config: Configuration = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null');
-      if (!write) { record('Admin_Login'); return json(config); }
+      if (!write) return json(config);
       const update = await body(request);
       if (!object(update)) throw new Error('配置必须是对象');
       validateConfig(update, config);
@@ -128,7 +245,7 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       if (saved.协议类型 === 'ss' && saved.传输协议 !== 'ws') throw new Error('Shadowsocks 仅支持 WebSocket 传输');
       await env.STORAGE.put('config.json', JSON.stringify(saved, null, 2));
       record('Save_Config');
-      return json({ success: true });
+      return json({ success: true, config: saved });
     }
     if (path === '/api/addresses') {
       if (!write) {

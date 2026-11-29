@@ -13,26 +13,29 @@ const resolvedEntry = '\0' + entry;
 const worker = fileURLToPath(new URL('../server/single-file.ts', import.meta.url));
 const { manifest, key } = await protectAssets(await collectAssets(fileURLToPath(new URL('../dist/client/', import.meta.url))));
 
+const MANIFEST_TOKEN = '__PROMETHEUS_EMBEDDED_MANIFEST__';
+
 await build({
   configFile: false, root, publicDir: false,
   plugins: [{
     name: 'prometheus-embedded-assets',
     resolveId(id) { if (id === entry) return resolvedEntry; },
     load(id) {
-      if (id === resolvedEntry) return `import { createSingleFileWorker } from ${JSON.stringify(worker)};\nexport default createSingleFileWorker(${JSON.stringify(manifest)}, ${JSON.stringify(key)});`;
+      if (id === resolvedEntry) return `import { createSingleFileWorker } from ${JSON.stringify(worker)};\nexport default createSingleFileWorker(${JSON.stringify(MANIFEST_TOKEN)}, ${JSON.stringify(key)});`;
     },
     // Format the obfuscated Worker after Vite's final minification.
     generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue;
         const result = JavaScriptObfuscator.obfuscate(chunk.code, {
-          target: 'browser-no-eval', compact: false, identifierNamesGenerator: 'hexadecimal',
+          target: 'browser-no-eval', compact: true, identifierNamesGenerator: 'hexadecimal',
           renameGlobals: false, renameProperties: false, stringArray: true, stringArrayThreshold: 0.6,
           stringArrayEncoding: ['rc4'], controlFlowFlattening: false, deadCodeInjection: false,
           debugProtection: false, selfDefending: false, sourceMap: false,
-          reservedStrings: ['^cloudflare:sockets$'],
+          reservedStrings: ['^cloudflare:sockets$', `^${MANIFEST_TOKEN}$`],
         });
-        chunk.code = '/*! Prometheus — GPL-2.0. Protocol contributions: cmliu, zizifn, 3Kmfi6HP, SHIJS1999, ToiCF, @Alexandre_Kojeve. See LICENSE and THIRD_PARTY_NOTICES.md. */\n' + result.getObfuscatedCode();
+        const obfuscated = result.getObfuscatedCode().replace(new RegExp(`['"]${MANIFEST_TOKEN}['"]`), () => JSON.stringify(manifest));
+        chunk.code = '/*! Prometheus — GPL-2.0. Protocol contributions: cmliu, zizifn, 3Kmfi6HP, SHIJS1999, ToiCF, @Alexandre_Kojeve. See LICENSE and THIRD_PARTY_NOTICES.md. */\n' + obfuscated;
       }
     },
   }],

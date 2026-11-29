@@ -20,10 +20,11 @@ import { initializers as module18 } from './config/store.js';
 import { initializers as module19 } from './subscriptions/addresses.js';
 import { initializers as module20 } from './proxies/parameters.js';
 import { redactUrl } from './utils/redact';
+import { isPublicHost } from '../shared/tools';
 import type { TunnelRuntime, RuntimeDependencies } from './types';
 
 export function createRuntime(dependencies: RuntimeDependencies = {}): TunnelRuntime {
-  const runtime: Partial<TunnelRuntime> = { ...dependencies, redactUrl };
+  const runtime: Partial<TunnelRuntime> = { ...dependencies, redactUrl, isPublicHost };
   module0[0](runtime);
   module0[1](runtime);
   module0[2](runtime);

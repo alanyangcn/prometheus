@@ -22,7 +22,22 @@ function enhance(select: HTMLSelectElement) {
     const option = select.options[index];
     return !option || option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled);
   };
-  function close() { if (opened()) popup.hidePopover(); select.setAttribute('aria-expanded', 'false'); select.removeAttribute('aria-activedescendant'); }
+  let listening = false;
+  function attachWindowListeners() {
+    if (listening) return;
+    listening = true;
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', scroll, true);
+    window.visualViewport?.addEventListener('resize', position);
+  }
+  function detachWindowListeners() {
+    if (!listening) return;
+    listening = false;
+    window.removeEventListener('resize', position);
+    window.removeEventListener('scroll', scroll, true);
+    window.visualViewport?.removeEventListener('resize', position);
+  }
+  function close() { detachWindowListeners(); if (opened()) popup.hidePopover(); select.setAttribute('aria-expanded', 'false'); select.removeAttribute('aria-activedescendant'); }
   function position() {
     if (!opened()) return;
     const rect = select.getBoundingClientRect();
@@ -79,6 +94,7 @@ function enhance(select: HTMLSelectElement) {
   function open() {
     if (select.matches(':disabled')) return;
     render(); popup.showPopover(); select.setAttribute('aria-expanded', 'true');
+    attachWindowListeners();
     position(); highlight(select.selectedIndex); position();
   }
   function move(direction: number, edge = false) {
@@ -105,19 +121,16 @@ function enhance(select: HTMLSelectElement) {
       if (index >= 0) highlight(index);
     }
   }
-  function toggle() { if (!opened()) { select.setAttribute('aria-expanded', 'false'); select.removeAttribute('aria-activedescendant'); } }
+  function toggle() { if (!opened()) { detachWindowListeners(); select.setAttribute('aria-expanded', 'false'); select.removeAttribute('aria-activedescendant'); } }
   function scroll(event: Event) { if (!popup.contains(event.target as Node)) position(); }
   function update() { if (!select.isConnected || select.matches(':disabled')) close(); else if (opened()) { render(); position(); highlight(select.selectedIndex); } }
   const observer = new MutationObserver(update);
   observer.observe(select, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'label', 'value', 'hidden'] });
   select.addEventListener('pointerdown', pointerDown); select.addEventListener('click', click); select.addEventListener('keydown', keydown); select.addEventListener('blur', close);
   popup.addEventListener('toggle', toggle);
-  window.addEventListener('resize', position); window.addEventListener('scroll', scroll, true);
-  window.visualViewport?.addEventListener('resize', position);
   return { update, destroy() {
     close(); observer.disconnect(); popup.remove();
     select.removeEventListener('pointerdown', pointerDown); select.removeEventListener('click', click); select.removeEventListener('keydown', keydown); select.removeEventListener('blur', close);
-    window.removeEventListener('resize', position); window.removeEventListener('scroll', scroll, true); window.visualViewport?.removeEventListener('resize', position);
     select.removeAttribute('aria-controls'); select.removeAttribute('aria-expanded');
   } };
 }
