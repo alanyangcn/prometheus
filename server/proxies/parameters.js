@@ -3,7 +3,11 @@ export const initializers = [
   (runtime) => {
 runtime.resolveProxyContext = async function 反代参数获取(url, uuid, 默认反代IP = '', 默认反代兜底 = true) {
     const { searchParams } = url;
-    const pathname = decodeURIComponent(url.pathname);
+    let pathname = url.pathname;
+    try {
+        pathname = decodeURIComponent(url.pathname);
+    }
+    catch { }
     const pathLower = pathname.toLowerCase();
     let 反代IP = 默认反代IP, 启用SOCKS5反代 = null, 启用SOCKS5全局反代 = false, 我的SOCKS5账号 = '', parsedSocks5Address = {}, 启用反代兜底 = 默认反代兜底;
     const 反代上下文 = { 木马反代地址: null, 反代IP, 代理类型: null, 代理账号: '', 代理全局: false, 代理参数: {}, 反代兜底: 启用反代兜底 };

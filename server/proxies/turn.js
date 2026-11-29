@@ -198,6 +198,7 @@ runtime.turnConnect = async function turnConnect(proxy, targetHost, targetPort, 
             throw new Error(errorCode ? `TURN Allocate failed with ${errorCode}` : 'TURN Allocate failed');
         }
         dataSocket = TCP连接({ hostname: turnHost, port: proxy.port });
+        dataSocket.opened?.catch?.(() => { });
         turnResponse = await runtime.readTurnStunMessage(controlReader, bufferedData, 'TURN CreatePermission response timed out');
         message = turnResponse.message;
         bufferedData = turnResponse.extraData;
@@ -236,6 +237,7 @@ runtime.turnConnect = async function turnConnect(proxy, targetHost, targetPort, 
                     if (done) {
                         releaseDataReader();
                         controller.close();
+                        close();
                     }
                     else if (value?.byteLength)
                         controller.enqueue(new Uint8Array(value));
@@ -243,7 +245,7 @@ runtime.turnConnect = async function turnConnect(proxy, targetHost, targetPort, 
             },
             cancel() {
                 try {
-                    dataReader?.cancel?.();
+                    dataReader?.cancel?.().catch?.(() => { });
                 }
                 catch (e) { }
                 releaseDataReader();

@@ -128,4 +128,43 @@ describe('Subscription conversion, upstream source decoding, and proxy/DNS edge 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(truncated, { status: 200 })));
     expect(await runtime.queryDns('example.com', 'A')).toEqual([]);
   });
+
+  it('builds TLS records on statelessBase, verifies Poly1305 RFC 8439 vector, and extracts TLS 1.2/1.3 certificates', () => {
+    const runtime = createRuntime();
+    const rec = runtime.buildTlsRecord(0x16, new Uint8Array([1, 2, 3]), 0x0301);
+    expect([...rec]).toEqual([0x16, 0x03, 0x01, 0x00, 0x03, 1, 2, 3]);
+
+    // RFC 8439 Section 2.5.2 Poly1305 test vector
+    const key = new Uint8Array([
+      0x85, 0xd6, 0xbe, 0x78, 0x57, 0x55, 0x6d, 0x33, 0x7f, 0x44, 0x52, 0xfe, 0x42, 0xd5, 0x06, 0xa8,
+      0x01, 0x03, 0x80, 0x8a, 0xfb, 0x0d, 0xb2, 0xfd, 0x4a, 0xbf, 0xf6, 0xaf, 0x41, 0x49, 0xf5, 0x1b,
+    ]);
+    const msg = new TextEncoder().encode('Cryptographic Forum Research Group');
+    const tagHex = Array.from(runtime.poly1305Mac(key, msg) as Uint8Array, b => b.toString(16).padStart(2, '0')).join('');
+    expect(tagHex).toBe('a8061dc1305136c6c22b8baf0c0127a9');
+
+    // TLS 1.2 Certificate (no context byte): listLen=6, certLen=3, cert=[0x30,0x82,0x01]
+    const tls12Body = new Uint8Array([0, 0, 6, 0, 0, 3, 0x30, 0x82, 0x01]);
+    expect([...(runtime.extractLeafCertificate(tls12Body, 0) as Uint8Array)]).toEqual([0x30, 0x82, 0x01]);
+    // TLS 1.3 Certificate (1-byte context len = 0): contextLen=0, listLen=8, certLen=3, cert=[0x30,0x82,0x02], extLen=0
+    const tls13Body = new Uint8Array([0, 0, 0, 8, 0, 0, 3, 0x30, 0x82, 0x02, 0, 0]);
+    expect([...(runtime.extractLeafCertificate(tls13Body, 1) as Uint8Array)]).toEqual([0x30, 0x82, 0x02]);
+  });
+
+  it('tolerates malformed percent-encoding in proxy paths and formats bare IPv6 / unfragmented node links safely', async () => {
+    const runtime = createRuntime();
+    const ctx = await runtime.resolveProxyContext(new URL('https://example.com/%E0%A4%A'), UUID);
+    expect(ctx).toBeTruthy();
+
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('links.txt')) return new Response('vless://00000000-0000-4000-8000-000000000000@1.1.1.1:443?type=ws', { status: 200 });
+      return new Response('2606:4700::1#v6node\n', { status: 200 });
+    }));
+    const [, linkOut] = await runtime.fetchAddressSources(['https://cdn.example/links.txt#TagA'], '443');
+    expect(linkOut[0]).toContain('?type=ws#%5BTagA%5D');
+    expect(linkOut[0]).not.toContain('%23');
+
+    const [ipList] = await runtime.fetchAddressSources(['https://cdn.example/ips.txt'], '443');
+    expect(ipList).toContain('[2606:4700::1]:443#v6node');
+  });
 });

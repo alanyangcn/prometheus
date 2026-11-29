@@ -183,17 +183,19 @@ runtime.handleGrpc = async function 处理gRPC请求(request, yourUUID, 反代�
                     if (!value || value.byteLength === 0)
                         continue;
                     const 当前块 = value instanceof Uint8Array ? value : new Uint8Array(value);
-                    const merged = new Uint8Array(pending.length + 当前块.length);
-                    merged.set(pending, 0);
-                    merged.set(当前块, pending.length);
+                    const merged = pending.byteLength ? runtime.拼接字节数据(pending, 当前块) : 当前块;
                     pending = merged;
-                    while (pending.byteLength >= 5) {
-                        const grpcLen = ((pending[1] << 24) >>> 0) | (pending[2] << 16) | (pending[3] << 8) | pending[4];
+                    const MAX_GRPC_FRAME = 4 * 1024 * 1024;
+                    let pendingOffset = 0;
+                    while (pending.byteLength - pendingOffset >= 5) {
+                        const grpcLen = ((pending[pendingOffset + 1] << 24) >>> 0) | (pending[pendingOffset + 2] << 16) | (pending[pendingOffset + 3] << 8) | pending[pendingOffset + 4];
+                        if (grpcLen > MAX_GRPC_FRAME)
+                            throw new Error(`gRPC frame too large: ${grpcLen}`);
                         const frameSize = 5 + grpcLen;
-                        if (pending.byteLength < frameSize)
+                        if (pending.byteLength - pendingOffset < frameSize)
                             break;
-                        const grpcPayload = pending.subarray(5, frameSize);
-                        pending = pending.slice(frameSize);
+                        const grpcPayload = pending.subarray(pendingOffset + 5, pendingOffset + frameSize);
+                        pendingOffset += frameSize;
                         if (!grpcPayload.byteLength)
                             continue;
                         let payload = grpcPayload;
@@ -284,6 +286,8 @@ runtime.handleGrpc = async function 处理gRPC请求(request, yourUUID, 反代�
                             }
                         }
                     }
+                    if (pendingOffset > 0)
+                        pending = pendingOffset < pending.byteLength ? pending.slice(pendingOffset) : new Uint8Array(0);
                     刷新发送队列();
                 }
                 await 上行写入队列.等待空();
@@ -309,16 +313,11 @@ runtime.handleGrpc = async function 处理gRPC请求(request, yourUUID, 反代�
             }
         },
         cancel() {
-            GRPC上行写入队列?.清空();
-            失效远端连接();
             try {
-                木马UDP上下文.反代Socket?.close();
+                reader.cancel().catch(() => { });
             }
             catch (e) { }
-            try {
-                reader.releaseLock();
-            }
-            catch (e) { }
+            关闭连接();
         }
     }), { status: 200, headers: grpcHeaders });
 };

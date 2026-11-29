@@ -609,7 +609,9 @@ runtime.fetchSubscriptionSource = async function 获取优选订阅生成器数�
             优选IP.push(`127.0.0.1:1234#${优选订阅生成器HOST}优选订阅生成器异常:${response.statusText}`);
             return [优选IP, 其他节点LINK];
         }
-        const 优选订阅生成器返回订阅内容 = atob(await response.text());
+        const rawB64 = (await response.text()).replace(/\s+/g, '');
+        const decodedBytes = Uint8Array.from(atob(rawB64), c => c.charCodeAt(0));
+        const 优选订阅生成器返回订阅内容 = runtime.textDecoder.decode(decodedBytes);
         const 订阅行列表 = 优选订阅生成器返回订阅内容.includes('\r\n')
             ? 优选订阅生成器返回订阅内容.split('\r\n')
             : 优选订阅生成器返回订阅内容.split('\n');
@@ -675,7 +677,7 @@ runtime.fetchAddressSources = async function 请求优选API(urls, 默认端口 
                     const 处理后LINK内容 = 其他节点LINK.replace(/([a-z][a-z0-9+\-.]*:\/\/[^\r\n]*?)(\r?\n|$)/gi, (match, link, lineEnd) => {
                         const 完整链接 = link.includes('#')
                             ? `${link}${encodeURIComponent(` [${API备注名}]`)}`
-                            : `${link}${encodeURIComponent(`#[${API备注名}]`)}`;
+                            : `${link}#${encodeURIComponent(`[${API备注名}]`)}`;
                         return `${完整链接}${lineEnd}`;
                     });
                     订阅链接响应的明文LINK内容 += 处理后LINK内容;
@@ -754,7 +756,7 @@ runtime.fetchAddressSources = async function 请求优选API(urls, 默认端口 
                     const 处理后LINK内容 = 预处理订阅明文内容.replace(/([a-z][a-z0-9+\-.]*:\/\/[^\r\n]*?)(\r?\n|$)/gi, (match, link, lineEnd) => {
                         const 完整链接 = link.includes('#')
                             ? `${link}${encodeURIComponent(` [${API备注名}]`)}`
-                            : `${link}${encodeURIComponent(`#[${API备注名}]`)}`;
+                            : `${link}#${encodeURIComponent(`[${API备注名}]`)}`;
                         return `${完整链接}${lineEnd}`;
                     });
                     订阅链接响应的明文LINK内容 += 处理后LINK内容 + '\n';
@@ -771,10 +773,14 @@ runtime.fetchAddressSources = async function 请求优选API(urls, 默认端口 
             if (!isCSV) {
                 lines.forEach(line => {
                     const lineHashIndex = line.indexOf('#');
-                    const [hostPart, remark] = lineHashIndex > -1 ? [line.substring(0, lineHashIndex), line.substring(lineHashIndex)] : [line, ''];
+                    const [rawHostPart, remark] = lineHashIndex > -1 ? [line.substring(0, lineHashIndex), line.substring(lineHashIndex)] : [line, ''];
+                    let hostPart = rawHostPart;
                     let hasPort = false;
                     if (hostPart.startsWith('[')) {
                         hasPort = /\]:(\d+)$/.test(hostPart);
+                    }
+                    else if (IPV6_PATTERN.test(hostPart)) {
+                        hostPart = `[${hostPart}]`;
                     }
                     else {
                         const colonIndex = hostPart.lastIndexOf(':');

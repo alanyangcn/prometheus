@@ -251,8 +251,8 @@ runtime.poly1305Mac = function poly1305Mac(key, message) {
             product[index] += carry, accumulator[index] = 0x3ffffffn & product[index], carry = product[index] >> 26n;
         accumulator[0] += 5n * carry, carry = accumulator[0] >> 26n, accumulator[0] &= 0x3ffffffn, accumulator[1] += carry;
     }
-    let tagValue = accumulator[0] | accumulator[1] << 26n | accumulator[2] << 52n | accumulator[3] << 78n | accumulator[4] << 104n;
-    tagValue = tagValue + sKey.reduce(((total, byte, index) => total + (BigInt(byte) << BigInt(8 * index))), 0n) & (1n << 128n) - 1n;
+    let tagValue = (accumulator[0] + (accumulator[1] << 26n) + (accumulator[2] << 52n) + (accumulator[3] << 78n) + (accumulator[4] << 104n)) % ((1n << 130n) - 5n);
+    tagValue = (tagValue + sKey.reduce(((total, byte, index) => total + (BigInt(byte) << BigInt(8 * index))), 0n)) & ((1n << 128n) - 1n);
     const tag = new Uint8Array(16);
     for (let index = 0; index < 16; index++)
         tag[index] = Number(tagValue >> BigInt(8 * index) & 0xffn);
@@ -484,11 +484,24 @@ runtime.TlsClient = class TlsClient {
     async readChunk(reader) {
         if (!this.timeout) return reader.read();
         let timer;
+        let timedOut = false;
+        const readPromise = reader.read();
         try {
             return await Promise.race([
-                reader.read(),
-                new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("TLS read timeout")), this.timeout); }),
+                readPromise,
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => {
+                        timedOut = true;
+                        reject(new Error("TLS read timeout"));
+                    }, this.timeout);
+                }),
             ]);
+        } catch (err) {
+            if (timedOut) {
+                await reader.cancel().catch(() => {});
+                await readPromise.catch(() => {});
+            }
+            throw err;
         } finally {
             clearTimeout(timer);
         }
@@ -542,7 +555,8 @@ runtime.TlsClient = class TlsClient {
             serverHello.isTls13 ? await this.handshakeTls13(reader, writer, serverHello) : await this.handshakeTls12(reader, writer), this.handshakeComplete = !0;
         }
         finally {
-            reader.releaseLock(), writer.releaseLock();
+            try { reader.releaseLock(); } catch {}
+            try { writer.releaseLock(); } catch {}
         }
     }
     async receiveServerHello(reader) {
@@ -580,7 +594,7 @@ runtime.TlsClient = class TlsClient {
             switch (message.type) {
                 case runtime.HANDSHAKE_TYPE_CERTIFICATE: {
                     this.recordHandshake(message.raw);
-                    const certificate = runtime.extractLeafCertificate(message.body, 1);
+                    const certificate = runtime.extractLeafCertificate(message.body, 0);
                     if (!certificate)
                         throw new Error("Missing TLS 1.2 certificate");
                     await this.acceptCertificate(certificate);
@@ -664,7 +678,7 @@ runtime.TlsClient = class TlsClient {
                     break;
                 }
                 case runtime.HANDSHAKE_TYPE_CERTIFICATE: {
-                    const certificate = runtime.extractLeafCertificate(message.body);
+                    const certificate = runtime.extractLeafCertificate(message.body, 1);
                     if (!certificate)
                         throw new Error("Missing TLS 1.3 certificate");
                     await this.acceptCertificate(certificate), this.recordHandshake(message.raw);
@@ -832,7 +846,7 @@ runtime.TlsClient = class TlsClient {
                 this.recordParser.feed(value);
             }
             finally {
-                reader.releaseLock();
+                try { reader.releaseLock(); } catch {}
             }
         }
     }

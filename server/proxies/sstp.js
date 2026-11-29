@@ -36,6 +36,7 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
         resolveClosed = resolve;
         rejectClosed = reject;
     });
+    closed.catch(() => { });
     const settleClosed = (settle, value) => {
         if (closedSettled)
             return;
@@ -81,13 +82,18 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
         return result;
     };
     const readHttpLine = async () => {
+        const MAX_HTTP_LINE = 8192;
         for (;;) {
             const lineEnd = bufferedBytes.indexOf(10);
             if (lineEnd >= 0) {
+                if (lineEnd > MAX_HTTP_LINE)
+                    throw new Error('SSTP HTTP header line too long');
                 const line = runtime.textDecoder.decode(bufferedBytes.subarray(0, lineEnd));
                 bufferedBytes = bufferedBytes.subarray(lineEnd + 1);
                 return line.replace(/\r$/, '');
             }
+            if (bufferedBytes.byteLength > MAX_HTTP_LINE)
+                throw new Error('SSTP HTTP header line too long');
             const chunk = await readSocketChunk();
             bufferedBytes = bufferedBytes.byteLength ? runtime.拼接字节数据(bufferedBytes, chunk) : chunk;
         }
@@ -178,7 +184,9 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
             { type: 1, data: maximumReceiveUnit }
         ])))), runtime.CONNECT_TIMEOUT_MS, 'SSTP HTTP handshake request timed out');
         const statusLine = await runtime.withTimeout(readHttpLine(), runtime.CONNECT_TIMEOUT_MS, 'SSTP HTTP handshake timed out');
-        for (;;) {
+        for (let headerCount = 0; ; headerCount++) {
+            if (headerCount >= 64)
+                throw new Error('SSTP HTTP response has too many headers');
             const line = await runtime.withTimeout(readHttpLine(), runtime.CONNECT_TIMEOUT_MS, 'SSTP HTTP header read timed out');
             if (line === '')
                 break;
@@ -337,16 +345,23 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
             if (ipPacket.byteLength < 40 || ipPacket[9] !== 6)
                 return null;
             const ipHeaderLength = (ipPacket[0] & 0x0f) * 4;
-            if (ipPacket.byteLength < ipHeaderLength + 20)
+            if (ipHeaderLength < 20 || ipPacket.byteLength < ipHeaderLength + 20)
+                return null;
+            const totalLength = Math.min(ipPacket.byteLength, runtime.readSstpUint16(ipPacket, 2) || ipPacket.byteLength);
+            if (totalLength < ipHeaderLength + 20)
                 return null;
             if (runtime.readSstpUint16(ipPacket, ipHeaderLength) !== targetPort)
                 return null;
             if (runtime.readSstpUint16(ipPacket, ipHeaderLength + 2) !== sourcePort)
                 return null;
+            const tcpHeaderLength = ((ipPacket[ipHeaderLength + 12] >> 4) & 0x0f) * 4;
+            if (tcpHeaderLength < 20 || ipHeaderLength + tcpHeaderLength > totalLength)
+                return null;
             return {
                 flags: ipPacket[ipHeaderLength + 13],
                 sequence: runtime.readSstpUint32(ipPacket, ipHeaderLength + 4),
-                payloadOffset: ipHeaderLength + ((ipPacket[ipHeaderLength + 12] >> 4) & 0x0f) * 4
+                payloadOffset: ipHeaderLength + tcpHeaderLength,
+                payloadEnd: totalLength
             };
         };
         await runtime.withTimeout(writer.write(buildTcpFrame(0x02)), runtime.CONNECT_TIMEOUT_MS, 'SSTP TCP SYN write timed out');
@@ -401,13 +416,25 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
                     const incoming = matchIncomingIpPacket(ppp.ipPacket);
                     if (!incoming)
                         continue;
-                    if (incoming.payloadOffset < ppp.ipPacket.byteLength) {
-                        const payload = ppp.ipPacket.subarray(incoming.payloadOffset);
+                    if (incoming.payloadOffset < incoming.payloadEnd) {
+                        const payload = ppp.ipPacket.subarray(incoming.payloadOffset, incoming.payloadEnd);
                         if (payload.byteLength) {
                             acknowledgementNumber = (incoming.sequence + payload.byteLength) >>> 0;
                             pendingChunks.push(new Uint8Array(payload));
                             pendingLength += payload.byteLength;
                         }
+                    }
+                    if (incoming.flags & 0x04) {
+                        flush();
+                        const controller = streamController;
+                        if (controller) {
+                            try {
+                                controller.close();
+                            }
+                            catch (e) { }
+                        }
+                        close();
+                        return;
                     }
                     if (incoming.flags & 0x01) {
                         flush();
@@ -436,10 +463,7 @@ runtime.sstpConnect = async function sstpConnect(proxy, targetHost, targetPort, 
                     catch (e) { }
                 }
                 settleClosed(rejectClosed, error);
-                try {
-                    socket?.close?.();
-                }
-                catch (e) { }
+                close();
             }
         })();
         const writable = new WritableStream({

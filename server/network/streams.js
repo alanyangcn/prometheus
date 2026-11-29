@@ -141,7 +141,7 @@ runtime.创建上行Grain合包流 = function 创建上行Grain合包流(目标�
         }
     };
     const 串行写 = async (chunk) => {
-        if (在途写)
+        while (在途写)
             await 在途写;
         在途写 = writer.write(chunk);
         try {

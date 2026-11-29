@@ -28,6 +28,8 @@ module0[0](statelessBase);
 for (let i = 0; i < module1.length; i++) {
   if (i !== 22) module1[i](statelessBase);
 }
+module9[0](statelessBase);
+module9[1](statelessBase);
 for (let i = 0; i < module13.length; i++) {
   module13[i](statelessBase);
 }
@@ -88,8 +90,6 @@ export function createRuntime(dependencies: RuntimeDependencies = {}): TunnelRun
   module8[4](runtime);
   module8[5](runtime);
   module8[6](runtime);
-  module9[0](runtime);
-  module9[1](runtime);
   module6[6](runtime);
   module8[7](runtime);
   module8[8](runtime);
