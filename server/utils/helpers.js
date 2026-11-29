@@ -1,4 +1,7 @@
 // GPL-2.0; contributor copyrights: see THIRD_PARTY_NOTICES.md.
+const sharedTextEncoder = new TextEncoder();
+const sharedTextDecoder = new TextDecoder();
+const 常用路径目录 = ["about", "account", "acg", "act", "activity", "ad", "ads", "ajax", "album", "albums", "anime", "api", "app", "apps", "archive", "archives", "article", "articles", "ask", "auth", "avatar", "bbs", "bd", "blog", "blogs", "book", "books", "bt", "buy", "cart", "category", "categories", "cb", "channel", "channels", "chat", "china", "city", "class", "classify", "clip", "clips", "club", "cn", "code", "collect", "collection", "comic", "comics", "community", "company", "config", "contact", "content", "course", "courses", "cp", "data", "detail", "details", "dh", "directory", "discount", "discuss", "dl", "dload", "doc", "docs", "document", "documents", "doujin", "download", "downloads", "drama", "edu", "en", "ep", "episode", "episodes", "event", "events", "f", "faq", "favorite", "favourites", "favs", "feedback", "file", "files", "film", "films", "forum", "forums", "friend", "friends", "game", "games", "gif", "go", "go.html", "go.php", "group", "groups", "help", "home", "hot", "htm", "html", "image", "images", "img", "index", "info", "intro", "item", "items", "ja", "jp", "jump", "jump.html", "jump.php", "jumping", "knowledge", "lang", "lesson", "lessons", "lib", "library", "link", "links", "list", "live", "lives", "m", "mag", "magnet", "mall", "manhua", "map", "member", "members", "message", "messages", "mobile", "movie", "movies", "music", "my", "new", "news", "note", "novel", "novels", "online", "order", "out", "out.html", "out.php", "outbound", "p", "page", "pages", "pay", "payment", "pdf", "photo", "photos", "pic", "pics", "picture", "pictures", "play", "player", "playlist", "post", "posts", "product", "products", "program", "programs", "project", "qa", "question", "rank", "ranking", "read", "readme", "redirect", "redirect.html", "redirect.php", "reg", "register", "res", "resource", "retrieve", "sale", "search", "season", "seasons", "section", "seller", "series", "service", "services", "setting", "settings", "share", "shop", "show", "shows", "site", "soft", "sort", "source", "special", "star", "stars", "static", "stock", "store", "stream", "streaming", "streams", "student", "study", "tag", "tags", "task", "teacher", "team", "tech", "temp", "test", "thread", "tool", "tools", "topic", "topics", "torrent", "trade", "travel", "tv", "txt", "type", "u", "upload", "uploads", "url", "urls", "user", "users", "v", "version", "videos", "view", "vip", "vod", "watch", "web", "wenku", "wiki", "work", "www", "zh", "zh-cn", "zh-tw", "zip"];
 export const initializers = [
   (runtime) => {
 runtime.protocolVersion = Number(String(runtime.Version).replace(/\D+/g, ''));
@@ -33,10 +36,10 @@ runtime.EXT_PSK_KEY_EXCHANGE_MODES = 45;
 runtime.EXT_KEY_SHARE = 51;
   },
   (runtime) => {
-runtime.textEncoder = new TextEncoder();
+runtime.textEncoder = sharedTextEncoder;
   },
   (runtime) => {
-runtime.textDecoder = new TextDecoder();
+runtime.textDecoder = sharedTextDecoder;
   },
   (runtime) => {
 runtime.EMPTY_BYTES = new Uint8Array(0);
@@ -73,9 +76,8 @@ runtime.SSTP_EMPTY_BYTES = new Uint8Array(0);
   },
   (runtime) => {
 runtime.encodeSecret = function base64SecretEncode(plaintext, secret) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(plaintext);
-    const key = encoder.encode(secret);
+    const data = sharedTextEncoder.encode(plaintext);
+    const key = sharedTextEncoder.encode(secret);
     const mixed = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) {
         mixed[i] = data[i] ^ key[i % key.length];
@@ -94,14 +96,12 @@ runtime.decodeSecret = function base64SecretDecode(encoded, secret) {
     for (let i = 0; i < binary.length; i++) {
         mixed[i] = binary.charCodeAt(i);
     }
-    const encoder = new TextEncoder();
-    const key = encoder.encode(secret);
+    const key = sharedTextEncoder.encode(secret);
     const data = new Uint8Array(mixed.length);
     for (let i = 0; i < mixed.length; i++) {
         data[i] = mixed[i] ^ key[i % key.length];
     }
-    const decoder = new TextDecoder();
-    return decoder.decode(data);
+    return sharedTextDecoder.decode(data);
 };
   },
   (runtime) => {
@@ -112,11 +112,10 @@ runtime.log = function log(...args) {
   },
   (runtime) => {
 runtime.hashIdentity = async function MD5MD5(文本) {
-    const 编码器 = new TextEncoder();
-    const 第一次哈希 = await crypto.subtle.digest('MD5', 编码器.encode(文本));
+    const 第一次哈希 = await crypto.subtle.digest('MD5', sharedTextEncoder.encode(文本));
     const 第一次哈希数组 = Array.from(new Uint8Array(第一次哈希));
     const 第一次十六进制 = 第一次哈希数组.map(字节 => 字节.toString(16).padStart(2, '0')).join('');
-    const 第二次哈希 = await crypto.subtle.digest('MD5', 编码器.encode(第一次十六进制.slice(7, 27)));
+    const 第二次哈希 = await crypto.subtle.digest('MD5', sharedTextEncoder.encode(第一次十六进制.slice(7, 27)));
     const 第二次哈希数组 = Array.from(new Uint8Array(第二次哈希));
     const 第二次十六进制 = 第二次哈希数组.map(字节 => 字节.toString(16).padStart(2, '0')).join('');
     return 第二次十六进制.toLowerCase();
@@ -124,7 +123,6 @@ runtime.hashIdentity = async function MD5MD5(文本) {
   },
   (runtime) => {
 runtime.随机路径 = function 随机路径(完整节点路径 = "/") {
-    const 常用路径目录 = ["about", "account", "acg", "act", "activity", "ad", "ads", "ajax", "album", "albums", "anime", "api", "app", "apps", "archive", "archives", "article", "articles", "ask", "auth", "avatar", "bbs", "bd", "blog", "blogs", "book", "books", "bt", "buy", "cart", "category", "categories", "cb", "channel", "channels", "chat", "china", "city", "class", "classify", "clip", "clips", "club", "cn", "code", "collect", "collection", "comic", "comics", "community", "company", "config", "contact", "content", "course", "courses", "cp", "data", "detail", "details", "dh", "directory", "discount", "discuss", "dl", "dload", "doc", "docs", "document", "documents", "doujin", "download", "downloads", "drama", "edu", "en", "ep", "episode", "episodes", "event", "events", "f", "faq", "favorite", "favourites", "favs", "feedback", "file", "files", "film", "films", "forum", "forums", "friend", "friends", "game", "games", "gif", "go", "go.html", "go.php", "group", "groups", "help", "home", "hot", "htm", "html", "image", "images", "img", "index", "info", "intro", "item", "items", "ja", "jp", "jump", "jump.html", "jump.php", "jumping", "knowledge", "lang", "lesson", "lessons", "lib", "library", "link", "links", "list", "live", "lives", "m", "mag", "magnet", "mall", "manhua", "map", "member", "members", "message", "messages", "mobile", "movie", "movies", "music", "my", "new", "news", "note", "novel", "novels", "online", "order", "out", "out.html", "out.php", "outbound", "p", "page", "pages", "pay", "payment", "pdf", "photo", "photos", "pic", "pics", "picture", "pictures", "play", "player", "playlist", "post", "posts", "product", "products", "program", "programs", "project", "qa", "question", "rank", "ranking", "read", "readme", "redirect", "redirect.html", "redirect.php", "reg", "register", "res", "resource", "retrieve", "sale", "search", "season", "seasons", "section", "seller", "series", "service", "services", "setting", "settings", "share", "shop", "show", "shows", "site", "soft", "sort", "source", "special", "star", "stars", "static", "stock", "store", "stream", "streaming", "streams", "student", "study", "tag", "tags", "task", "teacher", "team", "tech", "temp", "test", "thread", "tool", "tools", "topic", "topics", "torrent", "trade", "travel", "tv", "txt", "type", "u", "upload", "uploads", "url", "urls", "user", "users", "v", "version", "videos", "view", "vip", "vod", "watch", "web", "wenku", "wiki", "work", "www", "zh", "zh-cn", "zh-tw", "zip"];
     const 随机数 = Math.floor(Math.random() * 3 + 1);
     const 已选 = [];
     while (已选.length < 随机数) {

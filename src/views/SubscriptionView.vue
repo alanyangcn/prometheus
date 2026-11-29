@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { Configuration } from '../../shared/config';
 import { useConfigStore } from '../stores/config';
 import { snapshot } from '../stores/snapshot';
-import { group, subscriptionMode, prepareSettings } from '../features/configuration/settings';
+import { group, readGroup, subscriptionMode, prepareSettings } from '../features/configuration/settings';
 import { api } from '../api/client';
 import PreferredSubscription from '../components/PreferredSubscription.vue';
 const loading = ref(true), loadError = ref('');
@@ -15,7 +15,7 @@ const draft = ref<Configuration | null>(null);
 const addresses = ref('');
 const savedAddresses = ref('');
 const busy = ref(false), error = useToastMessage('error'), message = useToastMessage('success');
-const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || JSON.stringify(group(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成)));
+const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || JSON.stringify(readGroup(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成)));
 async function load() {
   loading.value = true; loadError.value = '';
   try { const [config, list] = await Promise.all([store.load(), api<{text:string}>('/api/addresses')]); draft.value = snapshot(config); addresses.value = savedAddresses.value = list.text; }

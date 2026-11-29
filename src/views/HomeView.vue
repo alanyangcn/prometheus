@@ -16,11 +16,12 @@ async function shuffle() {
   controller?.abort(); controller = new AbortController();
   const current = ++generation;
   const signal = controller.signal;
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller?.abort(); }, 12000);
   loading.value = true; error.value = '';
   try {
     const page = 1 + Math.floor(Math.random() * 16);
-    const response = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=60`, { signal: requestSignal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const response = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=60`, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!response.ok) throw new Error('暂时无法读取照片，稍后再试。');
     const data: unknown = await response.json();
     if (!Array.isArray(data)) throw new Error('图片来源响应异常，请稍后再试。');
@@ -29,8 +30,10 @@ async function shuffle() {
     if (!list.length) throw new Error('暂时没有可展示的照片，请换一组选片。');
     if (current === generation) { photos.value = list.slice(0, 10); failed.value = []; }
   } catch (cause) {
-    if (!signal.aborted && current === generation) error.value = cause instanceof Error && cause.name === 'TimeoutError' ? '照片加载超时，请重新加载。' : cause instanceof Error ? cause.message : '照片加载失败，请稍后重试。';
-  } finally { if (current === generation) loading.value = false; }
+    if (current === generation && (timedOut || !signal.aborted)) {
+      error.value = timedOut ? '照片加载超时，请重新加载。' : cause instanceof Error ? cause.message : '照片加载失败，请稍后重试。';
+    }
+  } finally { clearTimeout(timer); if (current === generation) loading.value = false; }
 }
 function imageFailed(id: string) { if (!failed.value.includes(id)) failed.value.push(id); }
 onMounted(() => { void shuffle(); });

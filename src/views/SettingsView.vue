@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useConfigStore } from '../stores/config';
 import type { Configuration } from '../../shared/config';
 import { snapshot } from '../stores/snapshot';
-import { echConflict, resolveEchConflict, group, applyProtocolInteractions, hostsMismatch } from '../features/configuration/settings';
+import { echConflict, resolveEchConflict, group, readGroup, applyProtocolInteractions, hostsMismatch } from '../features/configuration/settings';
 import EchConfiguration from '../components/EchConfiguration.vue';
 import { nodeSettings, prepareNodeSettings } from '../features/configuration/node';
 const loading = ref(true), loadError = ref('');
@@ -21,7 +21,7 @@ const fingerprints = ['chrome', 'firefox', 'safari', 'ios', 'android', 'edge', '
 const alpns = ['', 'h3', 'h2', 'http/1.1', 'h3,h2', 'h2,http/1.1', 'h3,h2,http/1.1'];
 const has = (key: string) => draft.value?.[key] !== undefined;
 const ss = computed(() => draft.value?.协议类型 === 'ss');
-const noTLS = computed(() => ss.value && group(draft.value!, 'SS').TLS === false);
+const noTLS = computed(() => ss.value && readGroup(draft.value!, 'SS').TLS === false);
 const grpc = computed(() => draft.value?.传输协议 === 'grpc');
 const hosts = computed(() => Array.isArray(draft.value?.HOSTS) ? draft.value!.HOSTS as string[] : null);
 const conflict = computed(() => !!draft.value && echConflict(draft.value));
@@ -110,7 +110,7 @@ async function save() {
       <div class="form-footer"><span class="form-status" :class="{ dirty: changed }">{{ changed ? '有未保存的修改' : '配置已同步' }}</span><div class="actions"><button :disabled="busy || !changed">{{ busy ? '保存中…' : '保存设置' }}</button><button type="button" class="secondary" :disabled="busy || !changed" @click="cancel">取消修改</button></div></div>
 
     </form>
-    <Teleport to="body"><dialog ref="dialog" v-glass-dialog class="node-dialog glass-dialog">
+    <Teleport to="body"><dialog ref="dialog" v-glass-dialog class="node-dialog glass-dialog" @click="event => { if (event.target === dialog) close(); }">
       <div class="dialog-heading"><h2>{{ dialogKind === 'hosts' ? '节点域名' : dialogKind === 'uuid' ? 'UUID 说明' : dialogKind === 'alpn' ? '确认 ALPN 配置' : '关闭 Shadowsocks TLS' }}</h2><button type="button" class="secondary" aria-label="关闭弹窗" @click="close">×</button></div>
       <template v-if="dialogKind === 'hosts'"><label for="node-hosts">每行一个域名，也支持逗号分隔</label><textarea id="node-hosts" v-model="hostText" rows="6" /><div class="actions"><button type="button" @click="confirmHosts">确定</button><button type="button" class="secondary" @click="close">取消</button></div></template>
       <template v-else-if="dialogKind === 'uuid'">

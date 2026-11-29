@@ -164,8 +164,13 @@ it('serves the network deep link only after login and keeps the public homepage 
   expect(anonymous.status).toBe(302); expect(anonymous.headers.get('Location')).toBe('/test-entry/spark');
   const authorized = await page('/test-entry/illumination/network', cookie);
   expect(authorized.status).toBe(200);
+  expect(authorized.headers.get('X-Frame-Options')).toBe('DENY');
+  expect(authorized.headers.get('Referrer-Policy')).toBe('no-referrer');
+  expect(authorized.headers.get('X-Content-Type-Options')).toBe('nosniff');
   const html = await authorized.text(); expect(html).toContain('/admin.html'); expect(html).toContain('content="/test-entry/"');
   const home = await page('/'); expect(home.status).toBe(200);
+  expect(home.headers.get('X-Frame-Options')).toBe('DENY');
+  expect(home.headers.get('Referrer-Policy')).toBe('no-referrer');
   expect(await home.text()).toContain('/index.html');
   expect((await page('/wrong/illumination/network')).status).toBe(404);
 });

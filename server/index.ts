@@ -35,13 +35,25 @@ export default {
       if (target.pathname !== assetPath) target.search = '';
       target.pathname = assetPath;
       const response = await env.ASSETS.fetch(new Request(target, { method: 'GET', headers: incoming.headers }));
-      if (!adminPage || !response.ok) return response;
+      if (!response.ok) return response;
+      const isHtml = adminPage || assetPath === '/index.html';
+      if (!adminPage) {
+        if (!isHtml) return response;
+        const headers = new Headers(response.headers);
+        headers.set('X-Frame-Options', 'DENY');
+        headers.set('Referrer-Policy', 'no-referrer');
+        headers.set('X-Content-Type-Options', 'nosniff');
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      }
       // Runtime environment determines the router base; the public homepage never receives it.
       const html = new HTMLRewriter().on('head', {
         element(element) { element.append(`<meta name="management-base" content="${base}/">`, { html: true }); },
       }).transform(response);
       const headers = new Headers(html.headers);
       headers.set('Cache-Control', 'no-store');
+      headers.set('X-Frame-Options', 'DENY');
+      headers.set('Referrer-Policy', 'no-referrer');
+      headers.set('X-Content-Type-Options', 'nosniff');
       headers.delete('ETag');
       headers.delete('Content-Length');
       return new Response(html.body, { status: html.status, headers });
@@ -88,8 +100,7 @@ export default {
       if (!tunnel && url.pathname === '/') return serveApp(request, '/');
       const legacyRoutes = ['/sub', '/version', '/locations', '/robots.txt'];
       const quickSubscription = env.KEY && url.pathname === '/' + env.KEY;
-      const uuidPath = /^\/[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(url.pathname);
-      if (!tunnel && !legacyRoutes.includes(url.pathname) && !quickSubscription && !uuidPath) {
+      if (!tunnel && !legacyRoutes.includes(url.pathname) && !quickSubscription) {
         // Assets are needed by both public photography and login pages. Unknown assets return 404.
         if (url.pathname === '/favicon.svg' || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/src/') || url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/')) return serveApp(request, url.pathname);
         return read ? outsidePage() : notFound();
