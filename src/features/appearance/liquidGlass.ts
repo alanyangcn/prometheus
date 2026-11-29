@@ -1,5 +1,3 @@
-// Original rim displacement implementation; technique reference:
-// https://github.com/deepika-builds/liquid-glass (canvas map + SVG backdrop filter).
 function mountLiquidGlass(element: HTMLElement): () => void {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
