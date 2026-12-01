@@ -9,6 +9,10 @@ proxies:
   - {name: "🇯🇵 日本 JP 172.66.217.10", server: 172.66.217.10, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
   - {name: "🇺🇸 美国 US 104.18.0.1", server: 104.18.0.1, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
   - {name: "🇩🇪 德国 DE 104.25.250.220", server: 104.25.250.220, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇵🇱 波兰 PL 1.1.1.1", server: 1.1.1.1, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇹🇭 泰国 TH 2.2.2.2", server: 2.2.2.2, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇧🇷 巴西 BR 3.3.3.3", server: 3.3.3.3, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇿🇦 南非 ZA 4.4.4.4", server: 4.4.4.4, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
   - {name: "剩余流量：999GB", server: 127.0.0.1, port: 443, type: vless, uuid: 00000000-0000-4000-8000-000000000000}
 proxy-groups:
   - name: OLD
@@ -42,6 +46,10 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
       '🇯🇵 日本 JP 172.66.217.10',
       '🇺🇸 美国 US 104.18.0.1',
       '🇩🇪 德国 DE 104.25.250.220',
+      '🇵🇱 波兰 PL 1.1.1.1',
+      '🇹🇭 泰国 TH 2.2.2.2',
+      '🇧🇷 巴西 BR 3.3.3.3',
+      '🇿🇦 南非 ZA 4.4.4.4',
       '剩余流量：999GB',
     ]);
 
@@ -58,13 +66,18 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).toContain('RULE-SET,software,🖥️ 软件分流 [自选]');
     expect(out).toContain('MATCH,🚀 默认代理 [自选]');
 
-    // Present regions exist; missing regions (SG, TW) are omitted to prevent empty groups
+    // Present regions & continents exist; missing regions (SG, TW, KR) are omitted to prevent empty groups
     expect(out).toContain('- name: "🇭🇰 香港节点 [系统]"');
     expect(out).toContain('- name: "🇯🇵 日本节点 [系统]"');
     expect(out).toContain('- name: "🇺🇸 美国节点 [系统]"');
+    expect(out).toContain('- name: "🇩🇪 德国节点 [系统]"');
+    expect(out).toContain('- name: "🇪🇺 欧洲其他 [系统]"');
+    expect(out).toContain('- name: "🌏 亚太其他 [系统]"');
+    expect(out).toContain('- name: "🌎 美洲其他 [系统]"');
     expect(out).toContain('- name: "🌍 其他地区 [系统]"');
     expect(out).not.toContain('🇸🇬 新加坡节点 [系统]');
     expect(out).not.toContain('🇹🇼 台湾节点 [系统]');
+    expect(out).not.toContain('🇰🇷 韩国节点 [系统]');
 
     // Info node is filtered out of url-test groups
     const autoSection = out.split('- name: "♻️ 自动选择 [系统]"')[1].split('- name: "🇭🇰 香港节点 [系统]"')[0];

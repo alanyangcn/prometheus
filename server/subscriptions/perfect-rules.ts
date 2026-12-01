@@ -21,28 +21,90 @@ const INFO_NODE_FILTER =
   /官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website/i;
 
 const REGION_DEFS: RegionDef[] = [
+  // 14 个热门独立国家/地区（url-test 自动测速）
   {
     name: '🇭🇰 香港节点 [系统]',
     pattern: /(?:🇭🇰|香港|港|\bHK\b|\bHKG\b|Hong[ -]?Kong)/i,
+  },
+  {
+    name: '🇹🇼 台湾节点 [系统]',
+    pattern: /(?:🇹🇼|台湾|台|\bTW\b|\bTWN\b|Taiwan|Taipei)/i,
   },
   {
     name: '🇯🇵 日本节点 [系统]',
     pattern: /(?:🇯🇵|日本|日|\bJP\b|\bJPN\b|Japan|Tokyo|Osaka)/i,
   },
   {
+    name: '🇰🇷 韩国节点 [系统]',
+    pattern: /(?:🇰🇷|韩国|韩|\bKR\b|\bKOR\b|Korea|Seoul)/i,
+  },
+  {
     name: '🇸🇬 新加坡节点 [系统]',
-    pattern: /(?:🇸🇬|新加坡|新国|\bSG\b|\bSGP\b|Singapore)/i,
+    pattern: /(?:🇸🇬|新加坡|新国|狮城|\bSG\b|\bSGP\b|Singapore)/i,
   },
   {
     name: '🇺🇸 美国节点 [系统]',
     pattern:
-      /(?:🇺🇸|美国|美|\bUS\b|\bUSA\b|United[ -]?States|America|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco)/i,
+      /(?:🇺🇸|美国|美|\bUS\b|\bUSA\b|United[ -]?States|America|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|Seattle|Silicon|Dallas|Chicago)/i,
   },
   {
-    name: '🇹🇼 台湾节点 [系统]',
-    pattern: /(?:🇹🇼|台湾|台|\bTW\b|\bTWN\b|Taiwan|Taipei)/i,
+    name: '🇬🇧 英国节点 [系统]',
+    pattern: /(?:🇬🇧|英国|英|\bGB\b|\bUK\b|\bGBR\b|United[ -]?Kingdom|Britain|London)/i,
+  },
+  {
+    name: '🇩🇪 德国节点 [系统]',
+    pattern: /(?:🇩🇪|德国|德|\bDE\b|\bDEU\b|Germany|Frankfurt)/i,
+  },
+  {
+    name: '🇳🇱 荷兰节点 [系统]',
+    pattern: /(?:🇳🇱|荷兰|荷|\bNL\b|\bNLD\b|Netherlands|Amsterdam)/i,
+  },
+  {
+    name: '🇫🇷 法国节点 [系统]',
+    pattern: /(?:🇫🇷|法国|法|\bFR\b|\bFRA\b|France|Paris)/i,
+  },
+  {
+    name: '🇨🇦 加拿大节点 [系统]',
+    pattern: /(?:🇨🇦|加拿大|加|\bCA\b|\bCAN\b|Canada|Toronto|Vancouver|Montreal)/i,
+  },
+  {
+    name: '🇦🇺 澳洲节点 [系统]',
+    pattern: /(?:🇦🇺|澳大利亚|澳洲|澳|\bAU\b|\bAUS\b|Australia|Sydney|Melbourne)/i,
+  },
+  {
+    name: '🇮🇳 印度节点 [系统]',
+    pattern: /(?:🇮🇳|印度|\bIN\b|\bIND\b|India|Mumbai|Delhi)/i,
+  },
+  {
+    name: '🇹🇷 土耳其节点 [系统]',
+    pattern: /(?:🇹🇷|土耳其|\bTR\b|\bTUR\b|Turkey|Türkiye|Istanbul)/i,
   },
 ];
+
+const CONTINENT_DEFS: RegionDef[] = [
+  {
+    name: '🇪🇺 欧洲其他 [系统]',
+    pattern:
+      /(?:🇪🇺|🇷🇺|🇵🇱|🇸🇪|🇫🇮|🇦🇹|🇱🇻|🇱🇹|🇮🇹|🇧🇬|🇮🇪|🇲🇩|🇨🇭|🇪🇸|🇷🇴|🇨🇿|🇲🇰|🇷🇸|🇭🇺|🇪🇪|🇧🇪|🇺🇦|🇳🇴|🇩🇰|🇵🇹|🇬🇷|🇱🇺|🇸🇰|🇭🇷|🇸🇮|🇮🇸|🇨🇾|🇧🇾|🇦🇱|俄罗斯|波兰|瑞典|芬兰|奥地利|拉脱维亚|立陶宛|意大利|保加利亚|爱尔兰|摩尔多瓦|瑞士|西班牙|罗马尼亚|捷克|北马其顿|塞尔维亚|匈牙利|爱沙尼亚|比利时|乌克兰|挪威|丹麦|葡萄牙|希腊|卢森堡|斯洛伐克|克罗地亚|斯洛文尼亚|冰岛|塞浦路斯|白俄罗斯|阿尔巴尼亚|\b(?:RU|PL|SE|FI|AT|LV|LT|IT|BG|IE|MD|CH|ES|RO|CZ|MK|RS|HU|EE|BE|UA|NO|DK|PT|GR|LU|SK|HR|SI|IS|CY|BY|AL)\b|Russia|Poland|Sweden|Finland|Austria|Latvia|Lithuania|Italy|Bulgaria|Ireland|Moldova|Switzerland|Spain|Romania|Czech|Macedonia|Serbia|Hungary|Estonia|Belgium|Ukraine|Norway|Denmark|Portugal|Greece|Luxembourg)/i,
+  },
+  {
+    name: '🌏 亚太其他 [系统]',
+    pattern:
+      /(?:🇹🇭|🇻🇳|🇲🇾|🇵🇭|🇮🇩|🇰🇿|🇦🇲|🇮🇱|🇮🇷|🇦🇪|🇧🇩|🇳🇿|🇵🇰|🇶🇦|🇸🇦|🇬🇪|🇦🇿|🇺🇿|🇰🇭|🇲🇲|🇱🇰|🇳🇵|🇲🇳|🇲🇴|泰国|越南|马来西亚|马来|菲律宾|印尼|印度尼西亚|哈萨克斯坦|亚美尼亚|以色列|伊朗|阿联酋|迪拜|孟加拉|新西兰|巴基斯坦|卡塔尔|沙特|格鲁吉亚|阿塞拜疆|乌兹别克斯坦|柬埔寨|缅甸|斯里兰卡|尼泊尔|蒙古|澳门|\b(?:TH|VN|MY|PH|ID|KZ|AM|IL|IR|AE|BD|NZ|PK|QA|SA|GE|AZ|UZ|KH|MM|LK|NP|MN|MO)\b|Thailand|Vietnam|Malaysia|Philippines|Indonesia|Kazakhstan|Armenia|Israel|Iran|Dubai|Bangladesh|New[ -]?Zealand|Pakistan|Qatar|Saudi|Georgia|Azerbaijan)/i,
+  },
+  {
+    name: '🌎 美洲其他 [系统]',
+    pattern:
+      /(?:🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|\b(?:BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE)\b|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
+  },
+];
+
+const SELECT_ONLY_REGIONS = new Set<string>([
+  '🇪🇺 欧洲其他 [系统]',
+  '🌏 亚太其他 [系统]',
+  '🌎 美洲其他 [系统]',
+  '🌍 其他地区 [系统]',
+]);
 
 const OTHER_REGION_GROUP = '🌍 其他地区 [系统]';
 const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
@@ -218,11 +280,11 @@ export function applyPerfectRulesClash(
   const usableNames = proxyNames.filter((n) => !INFO_NODE_FILTER.test(n));
   const poolNames = usableNames.length > 0 ? usableNames : proxyNames;
 
-  // Partition nodes into Perfect-Rules region buckets (only non-empty groups are emitted)
+  // Partition nodes into 14 popular countries + 3 continent buckets + fallback (mutually exclusive, non-empty only)
   const regionBuckets = new Map<string, string[]>();
   const matchedSet = new Set<string>();
-  for (const def of REGION_DEFS) {
-    const matched = poolNames.filter((n) => def.pattern.test(n));
+  for (const def of [...REGION_DEFS, ...CONTINENT_DEFS]) {
+    const matched = poolNames.filter((n) => !matchedSet.has(n) && def.pattern.test(n));
     if (matched.length > 0) {
       regionBuckets.set(def.name, matched);
       for (const n of matched) matchedSet.add(n);
@@ -244,10 +306,22 @@ export function applyPerfectRulesClash(
         [
           AUTO_SELECT_GROUP,
           '🇭🇰 香港节点 [系统]',
+          '🇹🇼 台湾节点 [系统]',
           '🇯🇵 日本节点 [系统]',
+          '🇰🇷 韩国节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
           '🇺🇸 美国节点 [系统]',
-          '🇹🇼 台湾节点 [系统]',
+          '🇬🇧 英国节点 [系统]',
+          '🇩🇪 德国节点 [系统]',
+          '🇳🇱 荷兰节点 [系统]',
+          '🇫🇷 法国节点 [系统]',
+          '🇨🇦 加拿大节点 [系统]',
+          '🇦🇺 澳洲节点 [系统]',
+          '🇮🇳 印度节点 [系统]',
+          '🇹🇷 土耳其节点 [系统]',
+          '🇪🇺 欧洲其他 [系统]',
+          '🌏 亚太其他 [系统]',
+          '🌎 美洲其他 [系统]',
           OTHER_REGION_GROUP,
           ALL_NODES_GROUP,
         ],
@@ -263,7 +337,17 @@ export function applyPerfectRulesClash(
           '🇺🇸 美国节点 [系统]',
           '🇯🇵 日本节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
+          '🇦🇺 澳洲节点 [系统]',
+          '🇨🇦 加拿大节点 [系统]',
+          '🇬🇧 英国节点 [系统]',
+          '🇩🇪 德国节点 [系统]',
+          '🇳🇱 荷兰节点 [系统]',
+          '🇫🇷 法国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
+          '🇰🇷 韩国节点 [系统]',
+          '🇪🇺 欧洲其他 [系统]',
+          '🌏 亚太其他 [系统]',
+          '🌎 美洲其他 [系统]',
           OTHER_REGION_GROUP,
           '🇭🇰 香港节点 [系统]',
           AUTO_SELECT_GROUP,
@@ -283,7 +367,10 @@ export function applyPerfectRulesClash(
           '🇯🇵 日本节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
+          '🇬🇧 英国节点 [系统]',
+          '🇩🇪 德国节点 [系统]',
+          '🇳🇱 荷兰节点 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -300,7 +387,9 @@ export function applyPerfectRulesClash(
           '🇭🇰 香港节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
+          '🇬🇧 英国节点 [系统]',
+          '🇹🇷 土耳其节点 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -317,7 +406,9 @@ export function applyPerfectRulesClash(
           '🇯🇵 日本节点 [系统]',
           '🇺🇸 美国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
+          '🇳🇱 荷兰节点 [系统]',
+          '🇩🇪 德国节点 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -334,6 +425,7 @@ export function applyPerfectRulesClash(
           '🇸🇬 新加坡节点 [系统]',
           '🇭🇰 香港节点 [系统]',
           '🇺🇸 美国节点 [系统]',
+          '🇰🇷 韩国节点 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -350,7 +442,8 @@ export function applyPerfectRulesClash(
           '🇸🇬 新加坡节点 [系统]',
           '🇭🇰 香港节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
+          '🇬🇧 英国节点 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -398,7 +491,7 @@ export function applyPerfectRulesClash(
           '🇯🇵 日本节点 [系统]',
           '🇺🇸 美国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
         ],
         systemGroupNames,
         true,
@@ -416,7 +509,7 @@ export function applyPerfectRulesClash(
           '🇸🇬 新加坡节点 [系统]',
           '🇺🇸 美国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
-          OTHER_REGION_GROUP,
+          '🇰🇷 韩国节点 [系统]',
         ],
         systemGroupNames,
         true,
@@ -441,9 +534,9 @@ export function applyPerfectRulesClash(
     },
     ...regionGroupNames.map((regionName) => ({
       name: regionName,
-      type: (regionName === OTHER_REGION_GROUP ? 'select' : 'url-test') as 'select' | 'url-test',
+      type: (SELECT_ONLY_REGIONS.has(regionName) ? 'select' : 'url-test') as 'select' | 'url-test',
       proxies: regionBuckets.get(regionName)!,
-      ...(regionName === OTHER_REGION_GROUP
+      ...(SELECT_ONLY_REGIONS.has(regionName)
         ? {}
         : {
             url: TEST_URL,
