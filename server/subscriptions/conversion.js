@@ -194,7 +194,7 @@ runtime.patchClash = function Clash订阅配置文件热补丁(Clash_原始订�
         clash_yaml = 插入NameserverPolicy(clash_yaml, hostsEntries);
     }
     if (!需要处理ECH && !需要处理gRPC)
-        return clash_yaml;
+        return runtime.applyPerfectRulesClash ? runtime.applyPerfectRulesClash(clash_yaml, config_JSON) : clash_yaml;
     const lines = clash_yaml.split('\n');
     const processedLines = [];
     let i = 0;
@@ -254,7 +254,8 @@ runtime.patchClash = function Clash订阅配置文件热补丁(Clash_原始订�
             i++;
         }
     }
-    return processedLines.join('\n');
+    const patchedYaml = processedLines.join('\n');
+    return runtime.applyPerfectRulesClash ? runtime.applyPerfectRulesClash(patchedYaml, config_JSON) : patchedYaml;
 };
   },
   (runtime) => {

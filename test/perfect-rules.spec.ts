@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { createRuntime } from '../server/runtime';
+import { applyPerfectRulesClash, extractProxiesSection } from '../server/subscriptions/perfect-rules';
+
+const FLOW_SAMPLE = `port: 7890
+mode: Rule
+proxies:
+  - {name: "🇭🇰 香港 HK 104.21.81.217", server: 104.21.81.217, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: grpc, grpc-opts: {grpc-service-name: demo}}
+  - {name: "🇯🇵 日本 JP 172.66.217.10", server: 172.66.217.10, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇺🇸 美国 US 104.18.0.1", server: 104.18.0.1, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "🇩🇪 德国 DE 104.25.250.220", server: 104.25.250.220, port: 443, type: vless, uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10, tls: true, network: ws}
+  - {name: "剩余流量：999GB", server: 127.0.0.1, port: 443, type: vless, uuid: 00000000-0000-4000-8000-000000000000}
+proxy-groups:
+  - name: OLD
+    type: select
+    proxies: [DIRECT]
+rules:
+  - MATCH,OLD
+`;
+
+const BLOCK_SAMPLE = `proxies:
+  - name: "🇸🇬 新加坡 SG 1.2.3.4"
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10
+    network: grpc
+    grpc-opts:
+      grpc-service-name: demo
+  - name: "🇹🇼 台湾 TW 5.6.7.8"
+    type: vless
+    server: 5.6.7.8
+    port: 443
+    uuid: 90cd4a77-141a-43c9-991b-08263cfe9c10
+`;
+
+describe('Perfect-Rules 3.0 Clash subscription transform', () => {
+  it('extracts flow-style and block-style proxy names accurately', () => {
+    const flow = extractProxiesSection(FLOW_SAMPLE)!;
+    expect(flow.proxyNames).toEqual([
+      '🇭🇰 香港 HK 104.21.81.217',
+      '🇯🇵 日本 JP 172.66.217.10',
+      '🇺🇸 美国 US 104.18.0.1',
+      '🇩🇪 德国 DE 104.25.250.220',
+      '剩余流量：999GB',
+    ]);
+
+    const block = extractProxiesSection(BLOCK_SAMPLE)!;
+    expect(block.proxyNames).toEqual(['🇸🇬 新加坡 SG 1.2.3.4', '🇹🇼 台湾 TW 5.6.7.8']);
+  });
+
+  it('builds dynamic non-empty region groups, Perfect-Rules providers, and AI US-first priority', () => {
+    const out = applyPerfectRulesClash(FLOW_SAMPLE);
+    expect(out).toContain('ipv6: false');
+    expect(out).toContain('find-process-mode: always');
+    expect(out).toContain('https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ai.yaml');
+    expect(out).toContain('https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/software.yaml');
+    expect(out).toContain('RULE-SET,software,🖥️ 软件分流 [自选]');
+    expect(out).toContain('MATCH,🚀 默认代理 [自选]');
+
+    // Present regions exist; missing regions (SG, TW) are omitted to prevent empty groups
+    expect(out).toContain('- name: "🇭🇰 香港节点 [系统]"');
+    expect(out).toContain('- name: "🇯🇵 日本节点 [系统]"');
+    expect(out).toContain('- name: "🇺🇸 美国节点 [系统]"');
+    expect(out).toContain('- name: "🌍 其他地区 [系统]"');
+    expect(out).not.toContain('🇸🇬 新加坡节点 [系统]');
+    expect(out).not.toContain('🇹🇼 台湾节点 [系统]');
+
+    // Info node is filtered out of url-test groups
+    const autoSection = out.split('- name: "♻️ 自动选择 [系统]"')[1].split('- name: "🇭🇰 香港节点 [系统]"')[0];
+    expect(autoSection).not.toContain('剩余流量：999GB');
+
+    // AI group prefers US before HK
+    const aiSection = out.split('- name: "🤖 AI服务 [自选]"')[1].split('- name: "📺 油管专用 [自选]"')[0];
+    expect(aiSection.indexOf('🇺🇸 美国节点 [系统]')).toBeLessThan(aiSection.indexOf('🇭🇰 香港节点 [系统]'));
+  });
+
+  it('preserves ECH ech-opts, ECH nameserver-policy, and gRPC User-Agent via patchClash', () => {
+    const runtime = createRuntime();
+    const out = runtime.patchClash(FLOW_SAMPLE, {
+      UUID: '90cd4a77-141a-43c9-991b-08263cfe9c10',
+      ECH: true,
+      HOSTS: ['dance.zmjh.tech'],
+      ECHConfig: { SNI: 'cloudflare-ech.com', DNS: 'https://dns.alidns.com/dns-query' },
+      传输协议: 'grpc',
+      gRPCUserAgent: 'Custom-gRPC-UA/1.0',
+    });
+
+    expect(out).toContain('grpc-user-agent: "Custom-gRPC-UA/1.0"');
+    expect(out).toContain('ech-opts: {enable: true, query-server-name: cloudflare-ech.com}');
+    expect(out).toContain('"dance.zmjh.tech": https://dns.alidns.com/dns-query');
+    expect(out).toContain('"cloudflare-ech.com": https://dns.alidns.com/dns-query');
+    expect(out).toContain('https://1.1.1.1/dns-query#🚀 默认代理 [自选]');
+  });
+
+  it('skips Perfect-Rules rebuild when SUBLIST is true or proxies list is empty', () => {
+    const listOnly = applyPerfectRulesClash(FLOW_SAMPLE, { 订阅转换配置: { SUBLIST: true } });
+    expect(listOnly).toBe(FLOW_SAMPLE);
+
+    const empty = 'proxies: []\n';
+    expect(applyPerfectRulesClash(empty)).toBe(empty);
+  });
+});
