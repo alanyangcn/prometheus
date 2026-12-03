@@ -110,7 +110,7 @@ const OTHER_REGION_GROUP = '🌍 其他地区 [系统]';
 const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
 const ALL_NODES_GROUP = '🌐 全部节点 [系统]';
 const DEFAULT_PROXY_GROUP = '🚀 默认代理 [自选]';
-const TEST_URL = 'https://cp.cloudflare.com/generate_204';
+const TEST_URL = 'https://www.gstatic.com/generate_204';
 const RULE_BASE_URL =
   'https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules';
 
@@ -569,8 +569,8 @@ export function applyPerfectRulesClash(
   const nameserverPolicyLines = [
     ...echPolicyLines,
     `    'geosite:geolocation-!cn':`,
-    `      - ${yamlQuote(`https://1.1.1.1/dns-query#${DEFAULT_PROXY_GROUP}`)}`,
     `      - ${yamlQuote(`https://8.8.8.8/dns-query#${DEFAULT_PROXY_GROUP}`)}`,
+    `      - ${yamlQuote(`https://8.8.4.4/dns-query#${DEFAULT_PROXY_GROUP}`)}`,
   ];
 
   const ruleProvidersYaml = RULE_PROVIDERS.map(

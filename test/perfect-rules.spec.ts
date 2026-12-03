@@ -103,7 +103,10 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).toContain('ech-opts: {enable: true, query-server-name: cloudflare-ech.com}');
     expect(out).toContain('"dance.zmjh.tech": https://dns.alidns.com/dns-query');
     expect(out).toContain('"cloudflare-ech.com": https://dns.alidns.com/dns-query');
-    expect(out).toContain('https://1.1.1.1/dns-query#🚀 默认代理 [自选]');
+    expect(out).toContain('https://8.8.8.8/dns-query#🚀 默认代理 [自选]');
+    expect(out).toContain('url: "https://www.gstatic.com/generate_204"');
+    expect(out).not.toContain('cp.cloudflare.com');
+    expect(out).not.toContain('1.1.1.1/dns-query');
   });
 
   it('skips Perfect-Rules rebuild when SUBLIST is true or proxies list is empty', () => {
