@@ -21,7 +21,7 @@ const INFO_NODE_FILTER =
   /官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website/i;
 
 const REGION_DEFS: RegionDef[] = [
-  // 7 个核心独立国家/地区（url-test 自动测速）
+  // 6 个核心独立国家/地区（url-test 自动测速）
   {
     name: '🇭🇰 香港节点 [系统]',
     pattern: /(?:🇭🇰|香港|港|\bHK\b|\bHKG\b|Hong[ -]?Kong)/i,
@@ -47,10 +47,6 @@ const REGION_DEFS: RegionDef[] = [
     pattern:
       /(?:🇺🇸|美国|美|\bUS\b|\bUSA\b|United[ -]?States|America|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|Seattle|Silicon|Dallas|Chicago)/i,
   },
-  {
-    name: '🇨🇦 加拿大节点 [系统]',
-    pattern: /(?:🇨🇦|加拿大|加|\bCA\b|\bCAN\b|Canada|Toronto|Vancouver|Montreal)/i,
-  },
 ];
 
 const CONTINENT_DEFS: RegionDef[] = [
@@ -67,7 +63,7 @@ const CONTINENT_DEFS: RegionDef[] = [
   {
     name: '🌎 美洲地区 [系统]',
     pattern:
-      /(?:🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|🇵🇾|🇧🇴|🇬🇹|🇭🇳|🇸🇻|🇳🇮|🇯🇲|🇧🇸|🇵🇷|🇧🇿|🇨🇼|🇹🇹|🇻🇬|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|巴拉圭|玻利维亚|危地马拉|洪都拉斯|萨尔瓦多|尼加拉瓜|牙买加|巴哈马|波多黎各|伯利兹|库拉索|特立尼达|维尔京|\b(?:BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE|PY|BO|GT|HN|SV|NI|JM|BS|PR|BZ|CW|TT|VG)\b|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
+      /(?:🇨🇦|🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|🇵🇾|🇧🇴|🇬🇹|🇭🇳|🇸🇻|🇳🇮|🇯🇲|🇧🇸|🇵🇷|🇧🇿|🇨🇼|🇹🇹|🇻🇬|加拿大|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|巴拉圭|玻利维亚|危地马拉|洪都拉斯|萨尔瓦多|尼加拉瓜|牙买加|巴哈马|波多黎各|伯利兹|库拉索|特立尼达|维尔京|\b(?:CA|CAN|BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE|PY|BO|GT|HN|SV|NI|JM|BS|PR|BZ|CW|TT|VG)\b|Canada|Toronto|Vancouver|Montreal|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
   },
 ];
 
@@ -283,7 +279,6 @@ export function applyPerfectRulesClash(
           '🇰🇷 韩国节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
           '🇺🇸 美国节点 [系统]',
-          '🇨🇦 加拿大节点 [系统]',
           '🇪🇺 欧洲地区 [系统]',
           '🌏 亚太地区 [系统]',
           '🌎 美洲地区 [系统]',
@@ -302,7 +297,6 @@ export function applyPerfectRulesClash(
           '🇺🇸 美国节点 [系统]',
           '🇯🇵 日本节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
-          '🇨🇦 加拿大节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
           '🇪🇺 欧洲地区 [系统]',
