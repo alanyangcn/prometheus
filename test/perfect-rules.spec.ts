@@ -63,8 +63,13 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).toContain('find-process-mode: always');
     expect(out).toContain('https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ai.yaml');
     expect(out).toContain('https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/software.yaml');
-    expect(out).toContain('RULE-SET,software,🖥️ 软件分流 [自选]');
+    expect(out).toContain('RULE-SET,software,🚀 默认代理 [自选]');
+    expect(out).toContain('RULE-SET,youtube,🎬 流媒体 [自选]');
+    expect(out).toContain('RULE-SET,apple,DIRECT');
     expect(out).toContain('MATCH,🚀 默认代理 [自选]');
+    expect(out).not.toContain('📺 油管专用 [自选]');
+    expect(out).not.toContain('💬 电报专用 [自选]');
+    expect(out).not.toContain('🍎 苹果服务 [自选]');
 
     // Present regions & continents exist; Germany/UK/etc. fold into Europe; missing core regions (SG, TW, KR) are omitted
     expect(out).toContain('- name: "🇭🇰 香港节点 [系统]"');
@@ -84,7 +89,7 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(autoSection).not.toContain('剩余流量：999GB');
 
     // AI group prefers US before HK
-    const aiSection = out.split('- name: "🤖 AI服务 [自选]"')[1].split('- name: "📺 油管专用 [自选]"')[0];
+    const aiSection = out.split('- name: "🤖 AI服务 [自选]"')[1].split('- name: "🎬 流媒体 [自选]"')[0];
     expect(aiSection.indexOf('🇺🇸 美国节点 [系统]')).toBeLessThan(aiSection.indexOf('🇭🇰 香港节点 [系统]'));
   });
 
