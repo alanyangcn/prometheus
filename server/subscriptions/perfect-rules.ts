@@ -535,7 +535,13 @@ export function applyPerfectRulesClash(
     url: ${yamlQuote(`${RULE_BASE_URL}/${file}`)}`,
   ).join('\n');
 
+  // Always bypass proxy for subscription/worker hosts (prevents CF Worker self-loop when updating subscription over VPN)
+  const directHosts = Array.isArray(config?.HOSTS)
+    ? [...new Set(config.HOSTS.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean))]
+    : [];
+
   const rules = [
+    ...directHosts.map((host) => `DOMAIN,${host},DIRECT`),
     'RULE-SET,software,🖥️ 软件分流 [自选]',
     'GEOSITE,private,DIRECT',
     'GEOIP,private,DIRECT,no-resolve',
@@ -598,6 +604,7 @@ export function applyPerfectRulesClash(
     "    - 'ntp.*.com'",
     "    - '+.pool.ntp.org'",
     "    - 'localhost.ptlogin2.qq.com'",
+    ...directHosts.map((host) => `    - '${host}'`),
     '  default-nameserver:',
     '    - 223.5.5.5',
     '    - 119.29.29.29',

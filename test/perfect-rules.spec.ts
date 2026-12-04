@@ -107,6 +107,8 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).toContain('url: "https://www.gstatic.com/generate_204"');
     expect(out).not.toContain('cp.cloudflare.com');
     expect(out).not.toContain('1.1.1.1/dns-query');
+    expect(out).toContain('"DOMAIN,dance.zmjh.tech,DIRECT"');
+    expect(out).toContain("    - 'dance.zmjh.tech'");
   });
 
   it('skips Perfect-Rules rebuild when SUBLIST is true or proxies list is empty', () => {
