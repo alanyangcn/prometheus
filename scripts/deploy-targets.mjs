@@ -36,10 +36,11 @@ if (!skipBuild) {
 const wranglerBin = join(root, 'node_modules', '.bin', 'wrangler');
 
 for (const t of selected) {
-  console.log(`\n==> Deploying [${t.label}] (${t.name} -> ${t.custom_domain || 'workers.dev'})...`);
+  const workerName = t.name || 'prometheus';
+  console.log(`\n==> Deploying [${t.label}] (${workerName} -> ${t.custom_domain || 'workers.dev'})...`);
   const cfg = {
-    name: t.name || 'prometheus-studio-v3',
-    main: join(root, 'dist', 'prometheus_studio_v3', 'index.js'),
+    name: workerName,
+    main: join(root, 'dist', workerName.replace(/-/g, '_'), 'index.js'),
     compatibility_date: '2026-10-10',
     account_id: t.account_id,
     assets: {
