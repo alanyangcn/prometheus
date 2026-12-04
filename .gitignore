@@ -20,6 +20,7 @@ coverage/
 # Scratch and generated diagnostics
 /work/
 /tmp/
+deploy.local.json
 prometheus-*-ips.txt
 scripts/refresh-local-global-ips.py
 *.log

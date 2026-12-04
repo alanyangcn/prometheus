@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "deploy": "pnpm run build && wrangler deploy",
+    "deploy": "pnpm run build && wrangler deploy --keep-vars",
+    "deploy:all": "node scripts/deploy-targets.mjs",
     "dev": "vite",
     "start": "vite",
     "test": "vitest run && node --test test/embedded-build.node.mjs",

@@ -12,21 +12,7 @@
   "observability": {
     "enabled": true
   },
-  "account_id": "ac7eeee2ac55f6e94433bc62aad2da53",
   "keep_vars": true,
-  "kv_namespaces": [
-    {
-      "binding": "STORAGE",
-      "id": "219f845bda1a403e96d2705baad24173"
-    }
-  ],
   "workers_dev": true,
-  "preview_urls": false,
-  "routes": [
-    {
-      "pattern": "dance.zmjh.tech",
-      "zone_name": "zmjh.tech",
-      "custom_domain": true
-    }
-  ]
+  "preview_urls": false
 }

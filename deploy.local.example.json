@@ -1,0 +1,12 @@
+{
+  "targets": [
+    {
+      "label": "account-1",
+      "account_id": "REPLACE_WITH_YOUR_CLOUDFLARE_ACCOUNT_ID",
+      "name": "prometheus-studio-v3",
+      "kv_id": "REPLACE_WITH_YOUR_STORAGE_KV_NAMESPACE_ID",
+      "custom_domain": "sub.example.com",
+      "zone_name": "example.com"
+    }
+  ]
+}
