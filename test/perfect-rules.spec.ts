@@ -66,14 +66,14 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).toContain('RULE-SET,software,🖥️ 软件分流 [自选]');
     expect(out).toContain('MATCH,🚀 默认代理 [自选]');
 
-    // Present regions & continents exist; missing regions (SG, TW, KR) are omitted to prevent empty groups
+    // Present regions & continents exist; Germany/UK/etc. fold into Europe; missing core regions (SG, TW, KR) are omitted
     expect(out).toContain('- name: "🇭🇰 香港节点 [系统]"');
     expect(out).toContain('- name: "🇯🇵 日本节点 [系统]"');
     expect(out).toContain('- name: "🇺🇸 美国节点 [系统]"');
-    expect(out).toContain('- name: "🇩🇪 德国节点 [系统]"');
-    expect(out).toContain('- name: "🇪🇺 欧洲其他 [系统]"');
-    expect(out).toContain('- name: "🌏 亚太其他 [系统]"');
-    expect(out).toContain('- name: "🌎 美洲其他 [系统]"');
+    expect(out).not.toContain('- name: "🇩🇪 德国节点 [系统]"');
+    expect(out).toContain('- name: "🇪🇺 欧洲地区 [系统]"');
+    expect(out).toContain('- name: "🌏 亚太地区 [系统]"');
+    expect(out).toContain('- name: "🌎 美洲地区 [系统]"');
     expect(out).toContain('- name: "🌍 其他地区 [系统]"');
     expect(out).not.toContain('🇸🇬 新加坡节点 [系统]');
     expect(out).not.toContain('🇹🇼 台湾节点 [系统]');

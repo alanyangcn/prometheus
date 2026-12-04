@@ -21,7 +21,7 @@ const INFO_NODE_FILTER =
   /官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website/i;
 
 const REGION_DEFS: RegionDef[] = [
-  // 14 个热门独立国家/地区（url-test 自动测速）
+  // 7 个核心独立国家/地区（url-test 自动测速）
   {
     name: '🇭🇰 香港节点 [系统]',
     pattern: /(?:🇭🇰|香港|港|\bHK\b|\bHKG\b|Hong[ -]?Kong)/i,
@@ -48,61 +48,33 @@ const REGION_DEFS: RegionDef[] = [
       /(?:🇺🇸|美国|美|\bUS\b|\bUSA\b|United[ -]?States|America|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|Seattle|Silicon|Dallas|Chicago)/i,
   },
   {
-    name: '🇬🇧 英国节点 [系统]',
-    pattern: /(?:🇬🇧|英国|英|\bGB\b|\bUK\b|\bGBR\b|United[ -]?Kingdom|Britain|London)/i,
-  },
-  {
-    name: '🇩🇪 德国节点 [系统]',
-    pattern: /(?:🇩🇪|德国|德|\bDE\b|\bDEU\b|Germany|Frankfurt)/i,
-  },
-  {
-    name: '🇳🇱 荷兰节点 [系统]',
-    pattern: /(?:🇳🇱|荷兰|荷|\bNL\b|\bNLD\b|Netherlands|Amsterdam)/i,
-  },
-  {
-    name: '🇫🇷 法国节点 [系统]',
-    pattern: /(?:🇫🇷|法国|法|\bFR\b|\bFRA\b|France|Paris)/i,
-  },
-  {
     name: '🇨🇦 加拿大节点 [系统]',
     pattern: /(?:🇨🇦|加拿大|加|\bCA\b|\bCAN\b|Canada|Toronto|Vancouver|Montreal)/i,
-  },
-  {
-    name: '🇦🇺 澳洲节点 [系统]',
-    pattern: /(?:🇦🇺|澳大利亚|澳洲|澳|\bAU\b|\bAUS\b|Australia|Sydney|Melbourne)/i,
-  },
-  {
-    name: '🇮🇳 印度节点 [系统]',
-    pattern: /(?:🇮🇳|印度|\bIN\b|\bIND\b|India|Mumbai|Delhi)/i,
-  },
-  {
-    name: '🇹🇷 土耳其节点 [系统]',
-    pattern: /(?:🇹🇷|土耳其|\bTR\b|\bTUR\b|Turkey|Türkiye|Istanbul)/i,
   },
 ];
 
 const CONTINENT_DEFS: RegionDef[] = [
   {
-    name: '🇪🇺 欧洲其他 [系统]',
+    name: '🇪🇺 欧洲地区 [系统]',
     pattern:
-      /(?:🇪🇺|🇷🇺|🇵🇱|🇸🇪|🇫🇮|🇦🇹|🇱🇻|🇱🇹|🇮🇹|🇧🇬|🇮🇪|🇲🇩|🇨🇭|🇪🇸|🇷🇴|🇨🇿|🇲🇰|🇷🇸|🇭🇺|🇪🇪|🇧🇪|🇺🇦|🇳🇴|🇩🇰|🇵🇹|🇬🇷|🇱🇺|🇸🇰|🇭🇷|🇸🇮|🇮🇸|🇨🇾|🇧🇾|🇦🇱|俄罗斯|波兰|瑞典|芬兰|奥地利|拉脱维亚|立陶宛|意大利|保加利亚|爱尔兰|摩尔多瓦|瑞士|西班牙|罗马尼亚|捷克|北马其顿|塞尔维亚|匈牙利|爱沙尼亚|比利时|乌克兰|挪威|丹麦|葡萄牙|希腊|卢森堡|斯洛伐克|克罗地亚|斯洛文尼亚|冰岛|塞浦路斯|白俄罗斯|阿尔巴尼亚|\b(?:RU|PL|SE|FI|AT|LV|LT|IT|BG|IE|MD|CH|ES|RO|CZ|MK|RS|HU|EE|BE|UA|NO|DK|PT|GR|LU|SK|HR|SI|IS|CY|BY|AL)\b|Russia|Poland|Sweden|Finland|Austria|Latvia|Lithuania|Italy|Bulgaria|Ireland|Moldova|Switzerland|Spain|Romania|Czech|Macedonia|Serbia|Hungary|Estonia|Belgium|Ukraine|Norway|Denmark|Portugal|Greece|Luxembourg)/i,
+      /(?:🇪🇺|🇬🇧|🇩🇪|🇳🇱|🇫🇷|🇹🇷|🇷🇺|🇵🇱|🇸🇪|🇫🇮|🇦🇹|🇱🇻|🇱🇹|🇮🇹|🇧🇬|🇮🇪|🇲🇩|🇨🇭|🇪🇸|🇷🇴|🇨🇿|🇲🇰|🇷🇸|🇭🇺|🇪🇪|🇧🇪|🇺🇦|🇳🇴|🇩🇰|🇵🇹|🇬🇷|🇱🇺|🇸🇰|🇭🇷|🇸🇮|🇮🇸|🇨🇾|🇧🇾|🇦🇱|🇧🇦|🇲🇪|🇲🇹|🇲🇨|🇱🇮|🇦🇩|🇮🇲|🇬🇱|英国|德国|荷兰|法国|土耳其|俄罗斯|波兰|瑞典|芬兰|奥地利|拉脱维亚|立陶宛|意大利|保加利亚|爱尔兰|摩尔多瓦|瑞士|西班牙|罗马尼亚|捷克|北马其顿|塞尔维亚|匈牙利|爱沙尼亚|比利时|乌克兰|挪威|丹麦|葡萄牙|希腊|卢森堡|斯洛伐克|克罗地亚|斯洛文尼亚|冰岛|塞浦路斯|白俄罗斯|阿尔巴尼亚|波黑|黑山|马耳他|摩纳哥|列支敦士登|安道尔|马恩岛|格陵兰|\b(?:GB|UK|GBR|DE|DEU|NL|NLD|FR|FRA|TR|TUR|RU|PL|SE|FI|AT|LV|LT|IT|BG|IE|MD|CH|ES|RO|CZ|MK|RS|HU|EE|BE|UA|NO|DK|PT|GR|LU|SK|HR|SI|IS|CY|BY|AL|BA|ME|MT|MC|LI|AD|IM|GL)\b|Britain|London|Germany|Frankfurt|Netherlands|Amsterdam|France|Paris|Turkey|Istanbul|Russia|Poland|Sweden|Finland|Austria|Latvia|Lithuania|Italy|Bulgaria|Ireland|Moldova|Switzerland|Spain|Romania|Czech|Macedonia|Serbia|Hungary|Estonia|Belgium|Ukraine|Norway|Denmark|Portugal|Greece|Luxembourg)/i,
   },
   {
-    name: '🌏 亚太其他 [系统]',
+    name: '🌏 亚太地区 [系统]',
     pattern:
-      /(?:🇹🇭|🇻🇳|🇲🇾|🇵🇭|🇮🇩|🇰🇿|🇦🇲|🇮🇱|🇮🇷|🇦🇪|🇧🇩|🇳🇿|🇵🇰|🇶🇦|🇸🇦|🇬🇪|🇦🇿|🇺🇿|🇰🇭|🇲🇲|🇱🇰|🇳🇵|🇲🇳|🇲🇴|泰国|越南|马来西亚|马来|菲律宾|印尼|印度尼西亚|哈萨克斯坦|亚美尼亚|以色列|伊朗|阿联酋|迪拜|孟加拉|新西兰|巴基斯坦|卡塔尔|沙特|格鲁吉亚|阿塞拜疆|乌兹别克斯坦|柬埔寨|缅甸|斯里兰卡|尼泊尔|蒙古|澳门|\b(?:TH|VN|MY|PH|ID|KZ|AM|IL|IR|AE|BD|NZ|PK|QA|SA|GE|AZ|UZ|KH|MM|LK|NP|MN|MO)\b|Thailand|Vietnam|Malaysia|Philippines|Indonesia|Kazakhstan|Armenia|Israel|Iran|Dubai|Bangladesh|New[ -]?Zealand|Pakistan|Qatar|Saudi|Georgia|Azerbaijan)/i,
+      /(?:🇮🇳|🇦🇺|🇳🇿|🇹🇭|🇻🇳|🇲🇾|🇵🇭|🇮🇩|🇰🇿|🇦🇲|🇮🇱|🇮🇷|🇦🇪|🇧🇩|🇵🇰|🇶🇦|🇸🇦|🇬🇪|🇦🇿|🇺🇿|🇰🇭|🇲🇲|🇱🇰|🇳🇵|🇲🇳|🇲🇴|🇰🇬|🇹🇯|🇹🇲|🇧🇭|🇰🇼|🇴🇲|🇯🇴|🇱🇧|🇮🇶|🇸🇾|🇵🇸|🇹🇱|印度|澳大利亚|澳洲|新西兰|泰国|越南|马来西亚|马来|菲律宾|印尼|印度尼西亚|哈萨克斯坦|亚美尼亚|以色列|伊朗|阿联酋|迪拜|孟加拉|巴基斯坦|卡塔尔|沙特|格鲁吉亚|阿塞拜疆|乌兹别克斯坦|吉尔吉斯斯坦|塔吉克斯坦|土库曼斯坦|柬埔寨|缅甸|斯里兰卡|尼泊尔|蒙古|澳门|巴林|科威特|阿曼|约旦|黎巴嫩|伊拉克|叙利亚|巴勒斯坦|东帝汶|\b(?:IN|IND|AU|AUS|NZ|TH|VN|MY|PH|ID|KZ|AM|IL|IR|AE|BD|PK|QA|SA|GE|AZ|UZ|KG|TJ|TM|KH|MM|LK|NP|MN|MO|BH|KW|OM|JO|LB|IQ|SY|PS|TL)\b|India|Mumbai|Australia|Sydney|Melbourne|Thailand|Vietnam|Malaysia|Philippines|Indonesia|Kazakhstan|Armenia|Israel|Iran|Dubai|Bangladesh|New[ -]?Zealand|Pakistan|Qatar|Saudi|Georgia|Azerbaijan)/i,
   },
   {
-    name: '🌎 美洲其他 [系统]',
+    name: '🌎 美洲地区 [系统]',
     pattern:
-      /(?:🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|\b(?:BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE)\b|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
+      /(?:🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|🇵🇾|🇧🇴|🇬🇹|🇭🇳|🇸🇻|🇳🇮|🇯🇲|🇧🇸|🇵🇷|🇧🇿|🇨🇼|🇹🇹|🇻🇬|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|巴拉圭|玻利维亚|危地马拉|洪都拉斯|萨尔瓦多|尼加拉瓜|牙买加|巴哈马|波多黎各|伯利兹|库拉索|特立尼达|维尔京|\b(?:BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE|PY|BO|GT|HN|SV|NI|JM|BS|PR|BZ|CW|TT|VG)\b|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
   },
 ];
 
 const SELECT_ONLY_REGIONS = new Set<string>([
-  '🇪🇺 欧洲其他 [系统]',
-  '🌏 亚太其他 [系统]',
-  '🌎 美洲其他 [系统]',
+  '🇪🇺 欧洲地区 [系统]',
+  '🌏 亚太地区 [系统]',
+  '🌎 美洲地区 [系统]',
   '🌍 其他地区 [系统]',
 ]);
 
@@ -311,17 +283,10 @@ export function applyPerfectRulesClash(
           '🇰🇷 韩国节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
           '🇺🇸 美国节点 [系统]',
-          '🇬🇧 英国节点 [系统]',
-          '🇩🇪 德国节点 [系统]',
-          '🇳🇱 荷兰节点 [系统]',
-          '🇫🇷 法国节点 [系统]',
           '🇨🇦 加拿大节点 [系统]',
-          '🇦🇺 澳洲节点 [系统]',
-          '🇮🇳 印度节点 [系统]',
-          '🇹🇷 土耳其节点 [系统]',
-          '🇪🇺 欧洲其他 [系统]',
-          '🌏 亚太其他 [系统]',
-          '🌎 美洲其他 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
+          '🌏 亚太地区 [系统]',
+          '🌎 美洲地区 [系统]',
           OTHER_REGION_GROUP,
           ALL_NODES_GROUP,
         ],
@@ -337,17 +302,12 @@ export function applyPerfectRulesClash(
           '🇺🇸 美国节点 [系统]',
           '🇯🇵 日本节点 [系统]',
           '🇸🇬 新加坡节点 [系统]',
-          '🇦🇺 澳洲节点 [系统]',
           '🇨🇦 加拿大节点 [系统]',
-          '🇬🇧 英国节点 [系统]',
-          '🇩🇪 德国节点 [系统]',
-          '🇳🇱 荷兰节点 [系统]',
-          '🇫🇷 法国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
-          '🇪🇺 欧洲其他 [系统]',
-          '🌏 亚太其他 [系统]',
-          '🌎 美洲其他 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
+          '🌏 亚太地区 [系统]',
+          '🌎 美洲地区 [系统]',
           OTHER_REGION_GROUP,
           '🇭🇰 香港节点 [系统]',
           AUTO_SELECT_GROUP,
@@ -368,9 +328,8 @@ export function applyPerfectRulesClash(
           '🇸🇬 新加坡节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
-          '🇬🇧 英国节点 [系统]',
-          '🇩🇪 德国节点 [系统]',
-          '🇳🇱 荷兰节点 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
+          '🌏 亚太地区 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -388,8 +347,8 @@ export function applyPerfectRulesClash(
           '🇸🇬 新加坡节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
-          '🇬🇧 英国节点 [系统]',
-          '🇹🇷 土耳其节点 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
+          '🌏 亚太地区 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -407,8 +366,7 @@ export function applyPerfectRulesClash(
           '🇺🇸 美国节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
-          '🇳🇱 荷兰节点 [系统]',
-          '🇩🇪 德国节点 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -426,6 +384,7 @@ export function applyPerfectRulesClash(
           '🇭🇰 香港节点 [系统]',
           '🇺🇸 美国节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
@@ -443,7 +402,7 @@ export function applyPerfectRulesClash(
           '🇭🇰 香港节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
           '🇰🇷 韩国节点 [系统]',
-          '🇬🇧 英国节点 [系统]',
+          '🇪🇺 欧洲地区 [系统]',
           AUTO_SELECT_GROUP,
         ],
         systemGroupNames,
