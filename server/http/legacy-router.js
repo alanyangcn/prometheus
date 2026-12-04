@@ -248,13 +248,14 @@ runtime.worker = {
                             }).filter(item => item !== null).join('\n');
                         }
                         else {
-                            const 订阅转换URL = `${runtime.config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 今日订阅转换后端专属TOKEN + '&cnIspCode=' + runtime.识别运营商(request) + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}&config=${encodeURIComponent(runtime.config_JSON.订阅转换配置.SUBCONFIG)}&emoji=${runtime.config_JSON.订阅转换配置.SUBEMOJI}&list=${runtime.config_JSON.订阅转换配置.SUBLIST}&scv=${runtime.config_JSON.跳过证书验证}&xudp=${runtime.config_JSON.订阅转换配置.XUDP}&udp=${runtime.config_JSON.订阅转换配置.UDP}&tls13=${runtime.config_JSON.订阅转换配置.TLS13}&append_type=${runtime.config_JSON.订阅转换配置.APPEND_TYPE}&sort=${runtime.config_JSON.订阅转换配置.SORT}&expand=${runtime.config_JSON.订阅转换配置.EXPAND}`;
+                            const clashProxyListOnly = 订阅类型 === 'clash' && Boolean(runtime.applyPerfectRulesClash) && !runtime.config_JSON.订阅转换配置.SUBLIST;
+                            const 订阅转换URL = `${runtime.config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 今日订阅转换后端专属TOKEN + '&cnIspCode=' + runtime.识别运营商(request) + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}${clashProxyListOnly ? '' : `&config=${encodeURIComponent(runtime.config_JSON.订阅转换配置.SUBCONFIG)}`}&emoji=${runtime.config_JSON.订阅转换配置.SUBEMOJI}&list=${clashProxyListOnly ? 'true' : runtime.config_JSON.订阅转换配置.SUBLIST}&scv=${runtime.config_JSON.跳过证书验证}&xudp=${runtime.config_JSON.订阅转换配置.XUDP}&udp=${runtime.config_JSON.订阅转换配置.UDP}&tls13=${runtime.config_JSON.订阅转换配置.TLS13}&append_type=${runtime.config_JSON.订阅转换配置.APPEND_TYPE}&sort=${runtime.config_JSON.订阅转换配置.SORT}&expand=${clashProxyListOnly ? 'false' : runtime.config_JSON.订阅转换配置.EXPAND}`;
                             try {
                                 const parsedSubApi = new URL(订阅转换URL);
                                 if (!['https:', 'http:'].includes(parsedSubApi.protocol) || parsedSubApi.username || parsedSubApi.password || (runtime.isPublicHost && !runtime.isPublicHost(parsedSubApi.hostname))) {
                                     return new Response('订阅转换后端地址无效', { status: 400 });
                                 }
-                                const response = await fetch(订阅转换URL, { signal: AbortSignal.timeout(12000), redirect: 'manual', headers: { 'User-Agent': 'Subconverter for ' + 订阅类型 + ' Prometheus (https://github.com/alanyangcn/prometheus) Uid/0x' + 本机标识头 + ' Version/' + runtime.protocolVersion } });
+                                const response = await fetch(订阅转换URL, { signal: AbortSignal.timeout(20000), redirect: 'manual', headers: { 'User-Agent': 'Subconverter for ' + 订阅类型 + ' Prometheus (https://github.com/alanyangcn/prometheus) Uid/0x' + 本机标识头 + ' Version/' + runtime.protocolVersion } });
                                 if (response.ok) {
                                     订阅内容 = await response.text();
                                     if (url.searchParams.has('surge') || ua.includes('surge'))
