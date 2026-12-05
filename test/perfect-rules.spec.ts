@@ -98,7 +98,7 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     const out = runtime.patchClash(FLOW_SAMPLE, {
       UUID: '90cd4a77-141a-43c9-991b-08263cfe9c10',
       ECH: true,
-      HOSTS: ['dance.zmjh.tech'],
+      HOSTS: ['sub.example.com'],
       ECHConfig: { SNI: 'cloudflare-ech.com', DNS: 'https://dns.alidns.com/dns-query' },
       传输协议: 'grpc',
       gRPCUserAgent: 'Custom-gRPC-UA/1.0',
@@ -106,14 +106,14 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
 
     expect(out).toContain('grpc-user-agent: "Custom-gRPC-UA/1.0"');
     expect(out).toContain('ech-opts: {enable: true, query-server-name: cloudflare-ech.com}');
-    expect(out).toContain('"dance.zmjh.tech": https://dns.alidns.com/dns-query');
+    expect(out).toContain('"sub.example.com": https://dns.alidns.com/dns-query');
     expect(out).toContain('"cloudflare-ech.com": https://dns.alidns.com/dns-query');
     expect(out).toContain('https://8.8.8.8/dns-query#🚀 默认代理 [自选]');
     expect(out).toContain('url: "https://www.gstatic.com/generate_204"');
     expect(out).not.toContain('cp.cloudflare.com');
     expect(out).not.toContain('1.1.1.1/dns-query');
-    expect(out).toContain('"DOMAIN,dance.zmjh.tech,DIRECT"');
-    expect(out).toContain("    - 'dance.zmjh.tech'");
+    expect(out).toContain('"DOMAIN,sub.example.com,DIRECT"');
+    expect(out).toContain("    - 'sub.example.com'");
   });
 
   it('skips Perfect-Rules rebuild when SUBLIST is true or proxies list is empty', () => {

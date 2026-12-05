@@ -87,14 +87,14 @@ BASE_PATH 允许 1–64 个英文字母、数字、下划线或短横线，可�
 pnpm run build
 ```
 
-前端资源输出到 `dist/client/`，Worker 及部署配置输出到 `dist/prometheus_studio_v3/`。此方式需要 `ASSETS` 绑定，供 Wrangler 部署前端资源。当前部署账号为 `luohen2026`，Worker 为 `prometheus-studio-v3`，主入口为 `https://dance.zmjh.tech`，备用入口为 `https://prometheus-studio-v3.luohen2026.workers.dev`。此账号接回原有 STORAGE；管理密码、路径和 UUID 通过 Secret 配置。
+前端资源输出到 `dist/client/`，Worker 及部署配置输出到 `dist/prometheus/`。此方式使用 `ASSETS` 绑定部署前端资源，并通过 `STORAGE` KV 持久化配置；管理密码（`GO_ON`）、管理路径（`BASE_PATH`）和 `UUID` 均通过 Worker 运行时变量或 Secret 配置。
 
-部署到自己的 Cloudflare 账户前，修改 `wrangler.jsonc` 中的 Worker 名称、账户 ID 和 KV 命名空间 ID，并配置目标 Worker 的 GO_ON、BASE_PATH 等运行时参数。本地 `.dev.vars` 不会自动成为生产 Secrets。
+推荐直接通过 Cloudflare Workers Builds 连接自己的 GitHub 仓库自动部署（见下方「GitHub 自动部署」）。如需本地命令行手动部署，可在构建时传入自己的 KV ID，或复制 `deploy.local.example.json` 为 `deploy.local.json` 后运行 `pnpm run deploy:all`。本地 `.dev.vars` 不会自动成为生产 Secrets。
 
 ```bash
 pnpm exec wrangler login
-pnpm exec wrangler deploy --dry-run
-pnpm run deploy
+STORAGE_KV_ID=<你的STORAGE_KV_ID> pnpm run build
+pnpm exec wrangler deploy --keep-vars
 ```
 
 ### 单文件构建：独立 workers.js
@@ -119,16 +119,17 @@ pnpm run build:single
 
 ### GitHub 自动部署
 
-当前仓库使用 Cloudflare Workers Builds 连接 `alanyangcn/prometheus`，生产分支为 `main`：
+项目已针对多账号 **Cloudflare Workers Builds** 清理了 `wrangler.jsonc`（不包含任何账号 ID、KV ID 或个人域名）。Fork 本仓库后，在 Cloudflare **Workers & Pages** 新建 Worker 并连接自己的 GitHub 仓库（生产分支 `main`），按如下参数配置即可全自动构建与部署：
 
-| 项目 | 配置 |
-| --- | --- |
-| 构建命令 | `pnpm install --frozen-lockfile && pnpm test && pnpm run build` |
-| 部署命令 | `pnpm exec wrangler deploy` |
-| KV 绑定名 | `STORAGE` |
-| 管理密码 | Worker Secret `GO_ON` |
+| 配置位置 | 项目 | 配置值 |
+| --- | --- | --- |
+| Build configuration | 构建命令（Build command） | `pnpm install --frozen-lockfile && pnpm test && pnpm run build` |
+| Build configuration | 部署命令（Deploy command） | `pnpm exec wrangler deploy --keep-vars` |
+| **Build -> Variables and secrets** | `STORAGE_KV_ID`（必填） | 你的 `STORAGE` KV Namespace ID（构建时自动注入 `STORAGE` 绑定，避免每次推送清空 KV 绑定） |
+| **Settings -> Variables and secrets** | `GO_ON`（必填，建议 Secret） | 管理后台登录密码 |
+| **Settings -> Variables and secrets** | `BASE_PATH`（必填） | 管理后台单层路径前缀（如 `admin`） |
 
-main 更新后由 Cloudflare 原生 Git 集成构建和部署，部署凭据由 Cloudflare 管理。GitHub Actions 的 `.github/workflows/ci.yml` 负责测试和构建。Fork 后需为自己的仓库与 Cloudflare 账户建立连接。
+配置完成后，每次推送 `main` 都会由 Cloudflare 原生 Git 集成自动测试、构建并部署，订阅名称默认自动生成为 `Prometheus-<当前域名>`。GitHub Actions 的 `.github/workflows/ci.yml` 同时负责 CI 校验。
 
 ## 验证
 

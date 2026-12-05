@@ -25,11 +25,11 @@
 
 ## 验证与交付
 
-- 用户已授权：每轮修改完成并通过验证后，直接提交、推送并部署。部署使用已提交源码；不夹带无关本地修改。
-- 用户要求：正常发布沿用当前 Worker；仅在出现 1101 后，使用未占用的新名称创建 Worker，不覆盖该报错实例。
-- 当前默认生产部署账号为 `luohen2026`，Worker 为 `prometheus-studio-v3`，使用该账号原有的 `STORAGE` 绑定；自定义域名为 `dance.zmjh.tech`。
+- 发布方式：通过 **GitHub + Cloudflare Workers Builds** 自动构建部署（推送到 `main` 触发）；仓库不提交任何账号 ID、KV ID、自定义域名或密钥，各实例通过 Workers Builds 构建变量 `STORAGE_KV_ID` 自动注入 `STORAGE` KV 绑定。
+- 交付流程：每轮修改通过验证后直接提交并 `git push` 到 `main` 走 Git 自动部署，不再手动执行 `wrangler deploy`（仅在紧急恢复或经用户明确要求时使用本地未提交的 `deploy.local.json` + `pnpm run deploy:all`）。
+- 如遇 Worker 1101 错误，使用未占用的新名称排查，不覆盖报错实例。
 
 - 代码变更运行 `pnpm test`、`pnpm run build`、`pnpm exec wrangler deploy --dry-run`；单文件或混淆变更额外运行 `pnpm run test:single`。纯文档修改检查差异即可。
 - 协议、配置和鉴权覆盖失败与边界；日志覆盖去重、重复保存、OFF_LOG 和脱敏；Toast 覆盖顺序、持续时间及重复错误。
 - 区分受控测试、浏览器交互与真实网络验收，未覆盖项写入功能矩阵，不以构建通过代替实网验证。
-- 不启动用户已有本地服务；提交、推送和部署遵循当前授权。不提交 `.dev.vars`、秘密、`dist/` 或 `work/` 临时资料。
+- 不启动用户已有本地服务；不提交 `.dev.vars`、`deploy.local.json`、秘密、`dist/` 或 `work/` 临时资料。
