@@ -27,7 +27,7 @@ describe('Prometheus client identity', () => {
     const config = await runtime.readConfig(env, 'example.com', env.UUID, 'test-client');
     config.优选订阅生成.本地IP库.随机IP = false;
     data.set('config.json', JSON.stringify(config));
-    data.set('ADD.txt', 'node.example:443#node');
+    data.set('ADD.txt', 'node.example:443#node\nhysteria2://pass@hy.example:443#hy2');
     const fetcher = vi.fn().mockResolvedValue(new Response('proxies: []\n'));
     vi.stubGlobal('fetch', fetcher);
     const ctx = createExecutionContext();

@@ -248,9 +248,10 @@ export function applyPerfectRulesClash(
   const usableNames = proxyNames.filter((n) => !INFO_NODE_FILTER.test(n));
   const poolNames = usableNames.length > 0 ? usableNames : proxyNames;
 
-  // Partition nodes into 14 popular countries + 3 continent buckets + fallback (mutually exclusive, non-empty only)
+  // Partition nodes into 6 core regions + 3 continent buckets + fallback (mutually exclusive, non-empty only)
   const regionBuckets = new Map<string, string[]>();
   const matchedSet = new Set<string>();
+  const coreRegionNames = new Set(REGION_DEFS.map((d) => d.name));
   for (const def of [...REGION_DEFS, ...CONTINENT_DEFS]) {
     const matched = poolNames.filter((n) => !matchedSet.has(n) && def.pattern.test(n));
     if (matched.length > 0) {
@@ -262,6 +263,12 @@ export function applyPerfectRulesClash(
   if (otherNames.length > 0) {
     regionBuckets.set(OTHER_REGION_GROUP, otherNames);
   }
+
+  // Keep auto-select focused on the 6 core low-latency regions to avoid long-connection drops on unstable edge ProxyIPs
+  const coreAutoPool = [...regionBuckets.entries()]
+    .filter(([name]) => coreRegionNames.has(name))
+    .flatMap(([, names]) => names);
+  const autoSelectProxies = coreAutoPool.length > 0 ? coreAutoPool : poolNames;
 
   const regionGroupNames = [...regionBuckets.keys()];
   const systemGroupNames = [AUTO_SELECT_GROUP, ...regionGroupNames, ALL_NODES_GROUP];
@@ -341,10 +348,10 @@ export function applyPerfectRulesClash(
     {
       name: AUTO_SELECT_GROUP,
       type: 'url-test' as const,
-      proxies: poolNames,
+      proxies: autoSelectProxies,
       url: TEST_URL,
-      interval: 300,
-      tolerance: 50,
+      interval: 3600,
+      tolerance: 150,
       lazy: true,
     },
     ...regionGroupNames.map((regionName) => ({
@@ -355,8 +362,8 @@ export function applyPerfectRulesClash(
         ? {}
         : {
             url: TEST_URL,
-            interval: 300,
-            tolerance: 50,
+            interval: 3600,
+            tolerance: 150,
             lazy: true,
           }),
     })),
@@ -441,6 +448,18 @@ export function applyPerfectRulesClash(
     'geodata-mode: true',
     'geo-auto-update: true',
     'geo-update-interval: 72',
+    'sniffer:',
+    '  enable: true',
+    '  force-dns-mapping: true',
+    '  parse-pure-ip: true',
+    '  sniff:',
+    '    HTTP:',
+    '      ports: [80, 8080-8880]',
+    '      override-destination: true',
+    '    TLS:',
+    '      ports: [443, 8443]',
+    '    QUIC:',
+    '      ports: [443, 8443]',
     'tun:',
     '  enable: false',
     '  stack: mixed',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRuntime } from '../server/runtime';
 import { applyPerfectRulesClash, extractProxiesSection } from '../server/subscriptions/perfect-rules';
+import { buildNativeClashProxies } from '../server/subscriptions/clash-native';
 
 const FLOW_SAMPLE = `port: 7890
 mode: Rule
@@ -84,9 +85,17 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).not.toContain('🇹🇼 台湾节点 [系统]');
     expect(out).not.toContain('🇰🇷 韩国节点 [系统]');
 
-    // Info node is filtered out of url-test groups
+    // Info node and non-core continent/other nodes are excluded from auto-select pool; 1h interval + 150ms tolerance
     const autoSection = out.split('- name: "♻️ 自动选择 [系统]"')[1].split('- name: "🇭🇰 香港节点 [系统]"')[0];
     expect(autoSection).not.toContain('剩余流量：999GB');
+    expect(autoSection).toContain('interval: 3600');
+    expect(autoSection).toContain('tolerance: 150');
+    expect(autoSection).toContain('🇭🇰 香港 HK 104.21.81.217');
+    expect(autoSection).not.toContain('🇩🇪 德国 DE 104.25.250.220');
+    expect(autoSection).not.toContain('🇿🇦 南非 ZA 4.4.4.4');
+
+    // Mihomo sniffer is enabled for TUN + fake-ip-filter compatibility
+    expect(out).toContain('sniffer:\n  enable: true\n  force-dns-mapping: true\n  parse-pure-ip: true');
 
     // AI group prefers US before HK
     const aiSection = out.split('- name: "🤖 AI服务 [自选]"')[1].split('- name: "🎬 流媒体 [自选]"')[0];
@@ -122,5 +131,28 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
 
     const empty = 'proxies: []\n';
     expect(applyPerfectRulesClash(empty)).toBe(empty);
+  });
+
+  it('builds Clash proxies natively for vless/trojan/ss and falls back on unsupported protocols', () => {
+    const uris = [
+      'vless://90cd4a77-141a-43c9-991b-08263cfe9c10@1.2.3.4:443?security=tls&type=ws&host=sub.example.com&fp=chrome&sni=sub.example.com&path=%2F%3Fed%3D2560&encryption=none&alpn=h2,http/1.1#%F0%9F%87%AD%F0%9F%87%B0%20%E9%A6%99%E6%B8%AF%2001',
+      'vless://90cd4a77-141a-43c9-991b-08263cfe9c10@[2606:4700::1]:443?security=tls&type=grpc&authority=sub.example.com&fp=chrome&sni=sub.example.com&serviceName=grpc-svc#%F0%9F%87%AD%F0%9F%87%B0%20%E9%A6%99%E6%B8%AF%2001',
+      'trojan://secret-pass@5.6.7.8:443?security=tls&type=ws&host=sub.example.com&fp=chrome&sni=sub.example.com&path=%2Fws#%F0%9F%87%BA%F0%9F%87%B8%20%E7%BE%8E%E5%9B%BD%2001',
+      `ss://${btoa('aes-128-gcm:90cd4a77-141a-43c9-991b-08263cfe9c10')}@9.10.11.12:443?plugin=${encodeURIComponent('v2ray-plugin;mode=websocket;host=sub.example.com;path=/ss;tls;mux=0')}#%F0%9F%87%AF%F0%9F%87%B5%20%E6%97%A5%E6%9C%AC%2001`,
+    ].join('\n');
+
+    const yaml = buildNativeClashProxies(uris, { 跳过证书验证: true, 订阅转换配置: { UDP: true } });
+    expect(yaml).not.toBeNull();
+    expect(yaml!).toContain('name: "🇭🇰 香港 01", type: vless, server: "1.2.3.4", port: 443');
+    expect(yaml!).toContain('name: "🇭🇰 香港 01 2", type: vless, server: "2606:4700::1", port: 443');
+    expect(yaml!).toContain('ws-opts: {path: "/?ed=2560", headers: {Host: "sub.example.com"}}');
+    expect(yaml!).toContain('grpc-opts: {grpc-service-name: "grpc-svc"}');
+    expect(yaml!).toContain('name: "🇺🇸 美国 01", type: trojan, server: "5.6.7.8", port: 443, password: "secret-pass"');
+    expect(yaml!).toContain('name: "🇯🇵 日本 01", type: ss, server: "9.10.11.12", port: 443, cipher: "aes-128-gcm"');
+    expect(yaml!).toContain('plugin: "v2ray-plugin"');
+
+    // Unsupported scheme or xhttp transport cleanly returns null for subapi fallback
+    expect(buildNativeClashProxies('hysteria2://pass@1.2.3.4:443#hy2')).toBeNull();
+    expect(buildNativeClashProxies('vless://90cd4a77-141a-43c9-991b-08263cfe9c10@1.2.3.4:443?security=tls&type=xhttp#xh')).toBeNull();
   });
 });

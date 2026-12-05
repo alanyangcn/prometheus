@@ -131,7 +131,31 @@ runtime.worker = {
                             responseHeaders["Content-Disposition"] = `attachment; filename*=utf-8''${encodeURIComponent(runtime.config_JSON.优选订阅生成.SUBNAME)}`;
                         const 协议类型 = ((url.searchParams.has('surge') || ua.includes('surge')) && runtime.config_JSON.协议类型 !== 'ss') ? 'tro' + 'jan' : runtime.config_JSON.协议类型;
                         let 订阅内容 = '';
-                        if (订阅类型 === 'mixed') {
+                        let usedNativeClash = false;
+                        const replacePlaceholders = (text) => {
+                            const 候选HOSTS = Array.isArray(runtime.config_JSON.HOSTS) && runtime.config_JSON.HOSTS.length > 0
+                                ? [...runtime.config_JSON.HOSTS]
+                                : [runtime.config_JSON.HOST || host];
+                            for (let i = 候选HOSTS.length - 1; i > 0; i--) {
+                                const j = Math.floor(Math.random() * (i + 1));
+                                [候选HOSTS[i], 候选HOSTS[j]] = [候选HOSTS[j], 候选HOSTS[i]];
+                            }
+                            const 打乱后HOSTS = 候选HOSTS;
+                            let 替换域名计数 = 0, 当前随机HOST = null;
+                            return text
+                                .replace(/00000000-0000-4000-8000-000000000000/g, runtime.config_JSON.UUID)
+                                .replace(/MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAw/g, btoa(runtime.config_JSON.UUID))
+                                .replace(/example\.com/g, () => {
+                                if (替换域名计数 % 2 === 0) {
+                                    const 原始host = 打乱后HOSTS[Math.floor(替换域名计数 / 2) % 打乱后HOSTS.length];
+                                    当前随机HOST = runtime.替换星号为随机字符(原始host);
+                                }
+                                替换域名计数++;
+                                return 当前随机HOST;
+                            });
+                        };
+                        const tryNativeClash = 订阅类型 === 'clash' && Boolean(runtime.buildNativeClashProxies);
+                        if (订阅类型 === 'mixed' || tryNativeClash) {
                             const TLS分片参数 = runtime.config_JSON.TLS分片 == 'Shadowrocket' ? `&fragment=${encodeURIComponent('1,40-60,30-50,tlshello')}` : runtime.config_JSON.TLS分片 == 'Happ' ? `&fragment=${encodeURIComponent('3,1,tlshello')}` : '';
                             let 完整优选IP = [], 其他节点LINK = '', 反代IP池 = [];
                             if (!url.searchParams.has('sub') && runtime.config_JSON.优选订阅生成.local) {
@@ -246,8 +270,19 @@ runtime.worker = {
                                     return `${协议类型}://00000000-0000-4000-8000-000000000000@${节点地址}:${节点端口}?security=tls&type=${传输协议 + ECHLINK参数}&${域名字段名}=example.com&fp=${runtime.config_JSON.Fingerprint}&sni=example.com&${路径字段名}=${encodeURIComponent(传输路径参数值) + TLS分片参数}&encryption=none&alpn=${encodeURIComponent(runtime.config_JSON.ALPN)}#${encodeURIComponent(节点备注)}`;
                                 }
                             }).filter(item => item !== null).join('\n');
+                            if (tryNativeClash) {
+                                const resolvedMixed = (!ua.includes('subconverter') && 用户客户端请求订阅) ? replacePlaceholders(订阅内容) : 订阅内容;
+                                const nativeClashYaml = runtime.buildNativeClashProxies(resolvedMixed, runtime.config_JSON);
+                                if (nativeClashYaml) {
+                                    订阅内容 = nativeClashYaml;
+                                    usedNativeClash = true;
+                                }
+                                else {
+                                    订阅内容 = '';
+                                }
+                            }
                         }
-                        else {
+                        if (订阅类型 !== 'mixed' && !usedNativeClash) {
                             const clashProxyListOnly = 订阅类型 === 'clash' && Boolean(runtime.applyPerfectRulesClash) && !runtime.config_JSON.订阅转换配置.SUBLIST;
                             const 订阅转换URL = `${runtime.config_JSON.订阅转换配置.SUBAPI}/sub?target=${订阅类型}&url=${encodeURIComponent(url.protocol + '//' + url.host + '/sub?target=mixed&token=' + 今日订阅转换后端专属TOKEN + '&cnIspCode=' + runtime.识别运营商(request) + (url.searchParams.has('sub') && url.searchParams.get('sub') != '' ? `&sub=${url.searchParams.get('sub')}` : ''))}${clashProxyListOnly ? '' : `&config=${encodeURIComponent(runtime.config_JSON.订阅转换配置.SUBCONFIG)}`}&emoji=${runtime.config_JSON.订阅转换配置.SUBEMOJI}&list=${clashProxyListOnly ? 'true' : runtime.config_JSON.订阅转换配置.SUBLIST}&scv=${runtime.config_JSON.跳过证书验证}&xudp=${runtime.config_JSON.订阅转换配置.XUDP}&udp=${runtime.config_JSON.订阅转换配置.UDP}&tls13=${runtime.config_JSON.订阅转换配置.TLS13}&append_type=${runtime.config_JSON.订阅转换配置.APPEND_TYPE}&sort=${runtime.config_JSON.订阅转换配置.SORT}&expand=${clashProxyListOnly ? 'false' : runtime.config_JSON.订阅转换配置.EXPAND}`;
                             try {
@@ -268,27 +303,8 @@ runtime.worker = {
                                 return new Response('订阅转换后端异常：' + error.message, { status: 403 });
                             }
                         }
-                        if (!ua.includes('subconverter') && 用户客户端请求订阅) {
-                            const 候选HOSTS = Array.isArray(runtime.config_JSON.HOSTS) && runtime.config_JSON.HOSTS.length > 0
-                                ? [...runtime.config_JSON.HOSTS]
-                                : [runtime.config_JSON.HOST || host];
-                            for (let i = 候选HOSTS.length - 1; i > 0; i--) {
-                                const j = Math.floor(Math.random() * (i + 1));
-                                [候选HOSTS[i], 候选HOSTS[j]] = [候选HOSTS[j], 候选HOSTS[i]];
-                            }
-                            const 打乱后HOSTS = 候选HOSTS;
-                            let 替换域名计数 = 0, 当前随机HOST = null;
-                            订阅内容 = 订阅内容
-                                .replace(/00000000-0000-4000-8000-000000000000/g, runtime.config_JSON.UUID)
-                                .replace(/MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAw/g, btoa(runtime.config_JSON.UUID))
-                                .replace(/example\.com/g, () => {
-                                if (替换域名计数 % 2 === 0) {
-                                    const 原始host = 打乱后HOSTS[Math.floor(替换域名计数 / 2) % 打乱后HOSTS.length];
-                                    当前随机HOST = runtime.替换星号为随机字符(原始host);
-                                }
-                                替换域名计数++;
-                                return 当前随机HOST;
-                            });
+                        if (!usedNativeClash && !ua.includes('subconverter') && 用户客户端请求订阅) {
+                            订阅内容 = replacePlaceholders(订阅内容);
                         }
                         if (订阅类型 === 'mixed' && (!ua.includes('mozilla') || url.searchParams.has('b64') || url.searchParams.has('base64'))) {
                             const utf8Bytes = new TextEncoder().encode(订阅内容);

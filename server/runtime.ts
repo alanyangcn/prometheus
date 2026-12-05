@@ -21,10 +21,11 @@ import { initializers as module19 } from './subscriptions/addresses.js';
 import { initializers as module20 } from './proxies/parameters.js';
 import { redactUrl } from './utils/redact';
 import { applyPerfectRulesClash } from './subscriptions/perfect-rules';
+import { buildNativeClashProxies } from './subscriptions/clash-native';
 import { isPublicHost } from '../shared/tools';
 import type { TunnelRuntime, RuntimeDependencies } from './types';
 
-const statelessBase: Partial<TunnelRuntime> = { redactUrl, isPublicHost, applyPerfectRulesClash };
+const statelessBase: Partial<TunnelRuntime> = { redactUrl, isPublicHost, applyPerfectRulesClash, buildNativeClashProxies };
 module0[0](statelessBase);
 for (let i = 0; i < module1.length; i++) {
   if (i !== 22) module1[i](statelessBase);
