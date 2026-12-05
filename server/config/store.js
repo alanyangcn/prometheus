@@ -131,7 +131,8 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
     if (!runtime.config_JSON.gRPCUserAgent)
         runtime.config_JSON.gRPCUserAgent = UA;
     runtime.config_JSON.HOST = host;
-    if (!String(runtime.config_JSON.优选订阅生成.SUBNAME || '').trim())
+    const currentSubName = String(runtime.config_JSON.优选订阅生成.SUBNAME || '').trim();
+    if (!currentSubName || currentSubName === 'Prometheus' || currentSubName === host)
         runtime.config_JSON.优选订阅生成.SUBNAME = `Prometheus-${host}`;
     if (!runtime.config_JSON.HOSTS)
         runtime.config_JSON.HOSTS = [hostname];

@@ -15,7 +15,10 @@ onMounted(load);
 const links = computed(() => {
   const generation = store.data?.优选订阅生成;
   const sub = generation && typeof generation === 'object' && !Array.isArray(generation) ? generation : {};
-  return sub.TOKEN ? subscriptionLinks(location.origin, String(sub.TOKEN), String(sub.SUBNAME || `Prometheus-${store.data?.HOST || location.hostname}`)) : [];
+  const host = String(store.data?.HOST || location.hostname);
+  const rawName = String(sub.SUBNAME || '').trim();
+  const subName = !rawName || rawName === 'Prometheus' || rawName === host ? `Prometheus-${host}` : rawName;
+  return sub.TOKEN ? subscriptionLinks(location.origin, String(sub.TOKEN), subName) : [];
 });
 const commonLinks = computed(() => links.value.filter(link => ['auto', 'clash', 'sb'].includes(link.id)));
 const otherLinks = computed(() => links.value.filter(link => !['auto', 'clash', 'sb'].includes(link.id)));
