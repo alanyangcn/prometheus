@@ -58,12 +58,12 @@ const CONTINENT_DEFS: RegionDef[] = [
   {
     name: '🌏 亚太地区 [系统]',
     pattern:
-      /(?:🇮🇳|🇦🇺|🇳🇿|🇹🇭|🇻🇳|🇲🇾|🇵🇭|🇮🇩|🇰🇿|🇦🇲|🇮🇱|🇮🇷|🇦🇪|🇧🇩|🇵🇰|🇶🇦|🇸🇦|🇬🇪|🇦🇿|🇺🇿|🇰🇭|🇲🇲|🇱🇰|🇳🇵|🇲🇳|🇲🇴|🇰🇬|🇹🇯|🇹🇲|🇧🇭|🇰🇼|🇴🇲|🇯🇴|🇱🇧|🇮🇶|🇸🇾|🇵🇸|🇹🇱|印度|澳大利亚|澳洲|新西兰|泰国|越南|马来西亚|马来|菲律宾|印尼|印度尼西亚|哈萨克斯坦|亚美尼亚|以色列|伊朗|阿联酋|迪拜|孟加拉|巴基斯坦|卡塔尔|沙特|格鲁吉亚|阿塞拜疆|乌兹别克斯坦|吉尔吉斯斯坦|塔吉克斯坦|土库曼斯坦|柬埔寨|缅甸|斯里兰卡|尼泊尔|蒙古|澳门|巴林|科威特|阿曼|约旦|黎巴嫩|伊拉克|叙利亚|巴勒斯坦|东帝汶|\b(?:IN|IND|AU|AUS|NZ|TH|VN|MY|PH|ID|KZ|AM|IL|IR|AE|BD|PK|QA|SA|GE|AZ|UZ|KG|TJ|TM|KH|MM|LK|NP|MN|MO|BH|KW|OM|JO|LB|IQ|SY|PS|TL)\b|India|Mumbai|Australia|Sydney|Melbourne|Thailand|Vietnam|Malaysia|Philippines|Indonesia|Kazakhstan|Armenia|Israel|Iran|Dubai|Bangladesh|New[ -]?Zealand|Pakistan|Qatar|Saudi|Georgia|Azerbaijan)/i,
+      /(?:🇮🇳|🇦🇺|🇳🇿|🇹🇭|🇻🇳|🇲🇾|🇵🇭|🇮🇩|🇰🇿|🇦🇲|🇮🇱|🇮🇷|🇦🇪|🇧🇩|🇵🇰|🇶🇦|🇸🇦|🇬🇪|🇦🇿|🇺🇿|🇰🇭|🇲🇲|🇱🇦|🇦🇫|🇱🇰|🇳🇵|🇲🇳|🇲🇴|🇰🇬|🇹🇯|🇹🇲|🇧🇭|🇰🇼|🇴🇲|🇯🇴|🇱🇧|🇮🇶|🇸🇾|🇵🇸|🇹🇱|印度|澳大利亚|澳洲|新西兰|泰国|越南|马来西亚|马来|菲律宾|印尼|印度尼西亚|哈萨克斯坦|亚美尼亚|以色列|伊朗|阿联酋|迪拜|孟加拉|巴基斯坦|卡塔尔|沙特|格鲁吉亚|阿塞拜疆|乌兹别克斯坦|吉尔吉斯斯坦|塔吉克斯坦|土库曼斯坦|柬埔寨|缅甸|老挝|阿富汗|斯里兰卡|尼泊尔|蒙古|澳门|巴林|科威特|阿曼|约旦|黎巴嫩|伊拉克|叙利亚|巴勒斯坦|东帝汶|\b(?:IN|IND|AU|AUS|NZ|TH|VN|MY|PH|ID|KZ|AM|IL|IR|AE|BD|PK|QA|SA|GE|AZ|UZ|KG|TJ|TM|KH|MM|LA|AF|LK|NP|MN|MO|BH|KW|OM|JO|LB|IQ|SY|PS|TL)\b|India|Mumbai|Australia|Sydney|Melbourne|Thailand|Vietnam|Malaysia|Philippines|Indonesia|Kazakhstan|Armenia|Israel|Iran|Dubai|Bangladesh|New[ -]?Zealand|Pakistan|Qatar|Saudi|Georgia|Azerbaijan)/i,
   },
   {
     name: '🌎 美洲地区 [系统]',
     pattern:
-      /(?:🇨🇦|🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|🇵🇾|🇧🇴|🇬🇹|🇭🇳|🇸🇻|🇳🇮|🇯🇲|🇧🇸|🇵🇷|🇧🇿|🇨🇼|🇹🇹|🇻🇬|加拿大|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|巴拉圭|玻利维亚|危地马拉|洪都拉斯|萨尔瓦多|尼加拉瓜|牙买加|巴哈马|波多黎各|伯利兹|库拉索|特立尼达|维尔京|\b(?:CA|CAN|BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE|PY|BO|GT|HN|SV|NI|JM|BS|PR|BZ|CW|TT|VG)\b|Canada|Toronto|Vancouver|Montreal|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
+      /(?:🇨🇦|🇧🇷|🇲🇽|🇨🇱|🇦🇷|🇨🇴|🇵🇪|🇩🇴|🇵🇦|🇨🇷|🇺🇾|🇪🇨|🇻🇪|🇵🇾|🇧🇴|🇬🇹|🇭🇳|🇸🇻|🇳🇮|🇯🇲|🇧🇸|🇵🇷|🇧🇿|🇨🇼|🇹🇹|🇻🇬|🇨🇺|加拿大|巴西|墨西哥|智利|阿根廷|哥伦比亚|秘鲁|多米尼加|巴拿马|哥斯达黎加|乌拉圭|厄瓜多尔|委内瑞拉|巴拉圭|玻利维亚|危地马拉|洪都拉斯|萨尔瓦多|尼加拉瓜|牙买加|巴哈马|波多黎各|伯利兹|库拉索|特立尼达|维尔京|古巴|\b(?:CA|CAN|BR|MX|CL|AR|CO|PE|DO|PA|CR|UY|EC|VE|PY|BO|GT|HN|SV|NI|JM|BS|PR|BZ|CW|TT|VG|CU)\b|Canada|Toronto|Vancouver|Montreal|Brazil|Mexico|Chile|Argentina|Colombia|Peru|Dominican|Panama)/i,
   },
 ];
 
@@ -79,20 +79,6 @@ const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
 const ALL_NODES_GROUP = '🌐 全部节点 [系统]';
 const DEFAULT_PROXY_GROUP = '🚀 默认代理 [自选]';
 const TEST_URL = 'https://www.gstatic.com/generate_204';
-const RULE_BASE_URL =
-  'https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules';
-
-const RULE_PROVIDERS = [
-  ['software', 'software.yaml'],
-  ['ads', 'ads.yaml'],
-  ['ai', 'ai.yaml'],
-  ['youtube', 'youtube.yaml'],
-  ['crypto', 'crypto.yaml'],
-  ['disney', 'disney.yaml'],
-  ['apple', 'apple.yaml'],
-  ['google', 'google.yaml'],
-  ['github', 'github.yaml'],
-] as const;
 
 function yamlQuote(value: string): string {
   return JSON.stringify(value);
@@ -395,15 +381,6 @@ export function applyPerfectRulesClash(
     `      - ${yamlQuote(`https://8.8.4.4/dns-query#${DEFAULT_PROXY_GROUP}`)}`,
   ];
 
-  const ruleProvidersYaml = RULE_PROVIDERS.map(
-    ([key, file]) => `  ${key}:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: ${yamlQuote(`${RULE_BASE_URL}/${file}`)}`,
-  ).join('\n');
-
   // Always bypass proxy for subscription/worker hosts (prevents CF Worker self-loop when updating subscription over VPN)
   const directHosts = Array.isArray(config?.HOSTS)
     ? [...new Set(config.HOSTS.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean))]
@@ -411,25 +388,59 @@ export function applyPerfectRulesClash(
 
   const rules = [
     ...directHosts.map((host) => `DOMAIN,${host},DIRECT`),
-    `RULE-SET,software,${DEFAULT_PROXY_GROUP}`,
     'GEOSITE,private,DIRECT',
     'GEOIP,private,DIRECT,no-resolve',
-    'RULE-SET,ads,🛑 广告拦截 [系统]',
-    'RULE-SET,ai,🤖 AI服务 [自选]',
+    // Block QUIC/UDP 443 so browsers and apps (X, YouTube, Instagram) fall back to stable TCP/HTTP2 over Workers
+    'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP',
+    'GEOSITE,category-ads-all,🛑 广告拦截 [系统]',
+    // AI services (Antigravity, Gemini, OpenAI, Claude, Cursor, Copilot, Perplexity, Grok)
+    'GEOSITE,category-ai-!cn,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,antigravity.google,🤖 AI服务 [自选]',
+    'DOMAIN-KEYWORD,antigravity,🤖 AI服务 [自选]',
+    'DOMAIN-KEYWORD,cloudcode-pa,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,gemini.google.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,aistudio.google.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,generativelanguage.googleapis.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,ai.google.dev,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,notebooklm.google.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,labs.google,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,githubcopilot.com,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,cursor.sh,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,cursor.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,windsurf.com,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,perplexity.ai,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,grok.com,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,x.ai,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,claude.com,🤖 AI服务 [自选]',
-    'RULE-SET,youtube,🎬 流媒体 [自选]',
-    'RULE-SET,disney,🎬 流媒体 [自选]',
+    'DOMAIN-SUFFIX,claude.ai,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,anthropic.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,openai.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,chatgpt.com,🤖 AI服务 [自选]',
+    'DOMAIN-SUFFIX,openrouter.ai,🤖 AI服务 [自选]',
+    // Streaming platforms
+    'GEOSITE,youtube,🎬 流媒体 [自选]',
+    'GEOSITE,disney,🎬 流媒体 [自选]',
     'GEOSITE,netflix,🎬 流媒体 [自选]',
-    `RULE-SET,crypto,${DEFAULT_PROXY_GROUP}`,
-    `RULE-SET,github,${DEFAULT_PROXY_GROUP}`,
-    'RULE-SET,apple,DIRECT',
-    `RULE-SET,google,${DEFAULT_PROXY_GROUP}`,
+    'GEOSITE,tiktok,🎬 流媒体 [自选]',
+    'GEOSITE,spotify,🎬 流媒体 [自选]',
+    'GEOSITE,hbo,🎬 流媒体 [自选]',
+    'GEOSITE,primevideo,🎬 流媒体 [自选]',
+    // Common desktop apps
+    `PROCESS-NAME-WILDCARD,*Discord*,${DEFAULT_PROXY_GROUP}`,
+    `PROCESS-NAME-WILDCARD,*Steam*,${DEFAULT_PROXY_GROUP}`,
+    `PROCESS-NAME-WILDCARD,*EpicGames*,${DEFAULT_PROXY_GROUP}`,
+    `PROCESS-NAME-WILDCARD,*WhatsApp*,${DEFAULT_PROXY_GROUP}`,
+    // Crypto, GitHub, Apple, Google, Telegram, Microsoft
+    `GEOSITE,category-cryptocurrency,${DEFAULT_PROXY_GROUP}`,
+    `DOMAIN-SUFFIX,long.xyz,${DEFAULT_PROXY_GROUP}`,
+    `DOMAIN-SUFFIX,aicoin.com,${DEFAULT_PROXY_GROUP}`,
+    `DOMAIN-SUFFIX,aicoinstorge.com,${DEFAULT_PROXY_GROUP}`,
+    `GEOSITE,github,${DEFAULT_PROXY_GROUP}`,
+    'GEOSITE,apple,DIRECT',
+    `GEOSITE,google,${DEFAULT_PROXY_GROUP}`,
     `GEOSITE,telegram,${DEFAULT_PROXY_GROUP}`,
+    `GEOIP,telegram,${DEFAULT_PROXY_GROUP},no-resolve`,
+    'GEOSITE,microsoft@cn,DIRECT',
     `GEOSITE,microsoft,${DEFAULT_PROXY_GROUP}`,
     'GEOSITE,CN,DIRECT',
     'GEOIP,CN,DIRECT,no-resolve',
@@ -479,11 +490,14 @@ export function applyPerfectRulesClash(
     '  fake-ip-filter:',
     "    - '*.lan'",
     "    - '*.local'",
+    "    - '*.home.arpa'",
     "    - '+.msftconnecttest.com'",
     "    - '+.msftncsi.com'",
     "    - 'time.*.com'",
     "    - 'ntp.*.com'",
     "    - '+.pool.ntp.org'",
+    "    - '+.stun.*.*'",
+    "    - '+.stun.*.*.*'",
     "    - 'localhost.ptlogin2.qq.com'",
     ...directHosts.map((host) => `    - '${host}'`),
     '  default-nameserver:',
@@ -500,8 +514,6 @@ export function applyPerfectRulesClash(
     proxiesBlock,
     'proxy-groups:',
     ...[...userGroups, ...systemGroups].map(renderProxyGroup),
-    'rule-providers:',
-    ruleProvidersYaml,
     'rules:',
     ...rules.map((r) => `  - ${yamlQuote(r)}`),
     '',
