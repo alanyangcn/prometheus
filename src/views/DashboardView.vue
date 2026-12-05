@@ -15,7 +15,7 @@ onMounted(load);
 const links = computed(() => {
   const generation = store.data?.优选订阅生成;
   const sub = generation && typeof generation === 'object' && !Array.isArray(generation) ? generation : {};
-  return sub.TOKEN ? subscriptionLinks(location.origin, String(sub.TOKEN), String(sub.SUBNAME || store.data?.HOST || location.hostname)) : [];
+  return sub.TOKEN ? subscriptionLinks(location.origin, String(sub.TOKEN), String(sub.SUBNAME || `Prometheus-${store.data?.HOST || location.hostname}`)) : [];
 });
 const commonLinks = computed(() => links.value.filter(link => ['auto', 'clash', 'sb'].includes(link.id)));
 const otherLinks = computed(() => links.value.filter(link => !['auto', 'clash', 'sb'].includes(link.id)));
