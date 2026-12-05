@@ -416,6 +416,8 @@ export function applyPerfectRulesClash(
     'GEOIP,private,DIRECT,no-resolve',
     // Block QUIC/UDP 443 so browsers and apps (X, YouTube, Instagram) fall back to stable TCP/HTTP2 over Workers
     'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP',
+    'GEOSITE,cloudflare,DIRECT',
+    'DOMAIN-SUFFIX,cloudflare.com,DIRECT',
     'GEOSITE,category-ads-all,🛑 广告拦截 [系统]',
     // AI services (Antigravity, Gemini, OpenAI, Claude, Cursor, Copilot, Perplexity, Grok)
     'GEOSITE,category-ai-!cn,🤖 AI服务 [自选]',
@@ -525,6 +527,7 @@ export function applyPerfectRulesClash(
     "    - '+.stun.*.*'",
     "    - '+.stun.*.*.*'",
     "    - 'localhost.ptlogin2.qq.com'",
+    "    - '*.cloudflare.com'",
     ...directHosts.map((host) => `    - '${host}'`),
     '  default-nameserver:',
     '    - 223.5.5.5',

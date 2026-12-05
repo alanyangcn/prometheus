@@ -65,6 +65,9 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).not.toContain('rule-providers:');
     expect(out).not.toContain('cdn.jsdelivr.net');
     expect(out).toContain('"AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP"');
+    expect(out).toContain('"GEOSITE,cloudflare,DIRECT"');
+    expect(out).toContain('"DOMAIN-SUFFIX,cloudflare.com,DIRECT"');
+    expect(out).toContain("    - '*.cloudflare.com'");
     expect(out).toContain('"GEOSITE,category-ai-!cn,🤖 AI服务 [自选]"');
     expect(out).toContain('"DOMAIN-SUFFIX,antigravity.google,🤖 AI服务 [自选]"');
     expect(out).toContain('"DOMAIN-KEYWORD,cloudcode-pa,🤖 AI服务 [自选]"');
