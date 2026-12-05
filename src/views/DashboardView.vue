@@ -16,8 +16,10 @@ const links = computed(() => {
   const generation = store.data?.优选订阅生成;
   const sub = generation && typeof generation === 'object' && !Array.isArray(generation) ? generation : {};
   const host = String(store.data?.HOST || location.hostname);
+  const cleanHost = host.trim().replace(/^prometheus\./i, '').replace(/\.prometheus\./gi, '.');
+  const defaultSubName = cleanHost ? `Prometheus-${cleanHost}` : 'Prometheus';
   const rawName = String(sub.SUBNAME || '').trim();
-  const subName = !rawName || rawName === 'Prometheus' || rawName === host ? `Prometheus-${host}` : rawName;
+  const subName = !rawName || rawName === 'Prometheus' || rawName === host || rawName === `Prometheus-${host}` ? defaultSubName : rawName;
   return sub.TOKEN ? subscriptionLinks(location.origin, String(sub.TOKEN), subName) : [];
 });
 const commonLinks = computed(() => links.value.filter(link => ['auto', 'clash', 'sb'].includes(link.id)));

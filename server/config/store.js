@@ -3,7 +3,10 @@ export const initializers = [
   (runtime) => {
 runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA = "Mozilla/5.0", 重置配置 = false) {
     const _p = runtime.特征码字典[0];
-    const host = hostname, Ali_DoH = "https://dns.alidns.com/dns-query", ECH_SNI = "cloudflare-ech.com", 占位符 = '{{IP:PORT}}', 初始化开始时间 = performance.now(), 默认配置JSON = {
+    const host = hostname, defaultSubName = (() => {
+        const cleanHost = String(host || '').trim().replace(/^prometheus\./i, '').replace(/\.prometheus\./gi, '.');
+        return cleanHost ? `Prometheus-${cleanHost}` : 'Prometheus';
+    })(), Ali_DoH = "https://dns.alidns.com/dns-query", ECH_SNI = "cloudflare-ech.com", 占位符 = '{{IP:PORT}}', 初始化开始时间 = performance.now(), 默认配置JSON = {
         TIME: new Date().toISOString(),
         HOST: host,
         HOSTS: [hostname],
@@ -36,7 +39,7 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
                 指定端口: -1,
             },
             SUB: null,
-            SUBNAME: `Prometheus-${host}`,
+            SUBNAME: defaultSubName,
             SUBUpdateTime: 3,
             TOKEN: await runtime.hashIdentity(hostname + userID),
         },
@@ -132,8 +135,8 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
         runtime.config_JSON.gRPCUserAgent = UA;
     runtime.config_JSON.HOST = host;
     const currentSubName = String(runtime.config_JSON.优选订阅生成.SUBNAME || '').trim();
-    if (!currentSubName || currentSubName === 'Prometheus' || currentSubName === host)
-        runtime.config_JSON.优选订阅生成.SUBNAME = `Prometheus-${host}`;
+    if (!currentSubName || currentSubName === 'Prometheus' || currentSubName === host || currentSubName === `Prometheus-${host}`)
+        runtime.config_JSON.优选订阅生成.SUBNAME = defaultSubName;
     if (!runtime.config_JSON.HOSTS)
         runtime.config_JSON.HOSTS = [hostname];
     if (env.HOST)
