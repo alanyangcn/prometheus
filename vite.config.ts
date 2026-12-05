@@ -1,11 +1,30 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { obfuscateClient } from './build/obfuscation.ts';
 
+function injectStorageKvBinding(): Plugin {
+  return {
+    name: 'prometheus-inject-storage-kv',
+    closeBundle() {
+      const kvId = process.env.STORAGE_KV_ID?.trim();
+      if (!kvId) return;
+      const wranglerPath = fileURLToPath(new URL('./dist/prometheus/wrangler.json', import.meta.url));
+      if (!existsSync(wranglerPath)) return;
+      const cfg = JSON.parse(readFileSync(wranglerPath, 'utf8'));
+      const existing = Array.isArray(cfg.kv_namespaces) ? cfg.kv_namespaces : [];
+      if (!existing.some((ns: { binding?: string }) => ns?.binding === 'STORAGE')) {
+        cfg.kv_namespaces = [...existing, { binding: 'STORAGE', id: kvId }];
+        writeFileSync(wranglerPath, JSON.stringify(cfg));
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [vue(), cloudflare(), obfuscateClient()],
+  plugins: [vue(), cloudflare(), obfuscateClient(), injectStorageKvBinding()],
   build: { minify: true, cssMinify: true, sourcemap: false },
   environments: { client: { build: {
     rollupOptions: {
