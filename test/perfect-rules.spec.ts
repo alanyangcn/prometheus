@@ -105,7 +105,9 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(autoSection).not.toContain('🇩🇪 德国 DE 104.25.250.220');
     expect(autoSection).not.toContain('🇿🇦 南非 ZA 4.4.4.4');
 
-    // Mihomo sniffer is enabled for TUN + fake-ip-filter compatibility
+    // Mihomo sniffer and mobile TCP keep-alive are enabled
+    expect(out).toContain('keep-alive-idle: 60');
+    expect(out).toContain('keep-alive-interval: 15');
     expect(out).toContain('sniffer:\n  enable: true\n  force-dns-mapping: true\n  parse-pure-ip: true');
 
     // AI group prefers US before HK

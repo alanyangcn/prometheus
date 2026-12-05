@@ -74,6 +74,8 @@ const SELECT_ONLY_REGIONS = new Set<string>([
   '🌍 其他地区 [系统]',
 ]);
 
+const OFFICIAL_FAST_GROUP = '⚡ 官方高速 [系统]';
+const OFFICIAL_FAST_PATTERN = /(?:⚡|官方高速|官方优选|CF优选)/i;
 const OTHER_REGION_GROUP = '🌍 其他地区 [系统]';
 const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
 const ALL_NODES_GROUP = '🌐 全部节点 [系统]';
@@ -234,18 +236,21 @@ export function applyPerfectRulesClash(
   const usableNames = proxyNames.filter((n) => !INFO_NODE_FILTER.test(n));
   const poolNames = usableNames.length > 0 ? usableNames : proxyNames;
 
+  const officialFastNames = poolNames.filter((n) => OFFICIAL_FAST_PATTERN.test(n));
+  const regionPoolNames = poolNames.filter((n) => !OFFICIAL_FAST_PATTERN.test(n));
+
   // Partition nodes into 6 core regions + 3 continent buckets + fallback (mutually exclusive, non-empty only)
   const regionBuckets = new Map<string, string[]>();
   const matchedSet = new Set<string>();
   const coreRegionNames = new Set(REGION_DEFS.map((d) => d.name));
   for (const def of [...REGION_DEFS, ...CONTINENT_DEFS]) {
-    const matched = poolNames.filter((n) => !matchedSet.has(n) && def.pattern.test(n));
+    const matched = regionPoolNames.filter((n) => !matchedSet.has(n) && def.pattern.test(n));
     if (matched.length > 0) {
       regionBuckets.set(def.name, matched);
       for (const n of matched) matchedSet.add(n);
     }
   }
-  const otherNames = poolNames.filter((n) => !matchedSet.has(n));
+  const otherNames = regionPoolNames.filter((n) => !matchedSet.has(n));
   if (otherNames.length > 0) {
     regionBuckets.set(OTHER_REGION_GROUP, otherNames);
   }
@@ -257,7 +262,12 @@ export function applyPerfectRulesClash(
   const autoSelectProxies = coreAutoPool.length > 0 ? coreAutoPool : poolNames;
 
   const regionGroupNames = [...regionBuckets.keys()];
-  const systemGroupNames = [AUTO_SELECT_GROUP, ...regionGroupNames, ALL_NODES_GROUP];
+  const systemGroupNames = [
+    ...(officialFastNames.length > 0 ? [OFFICIAL_FAST_GROUP] : []),
+    AUTO_SELECT_GROUP,
+    ...regionGroupNames,
+    ALL_NODES_GROUP,
+  ];
 
   const userGroups = [
     {
@@ -265,6 +275,7 @@ export function applyPerfectRulesClash(
       type: 'select' as const,
       proxies: buildSelectOptions(
         [
+          OFFICIAL_FAST_GROUP,
           AUTO_SELECT_GROUP,
           '🇭🇰 香港节点 [系统]',
           '🇹🇼 台湾节点 [系统]',
@@ -331,6 +342,19 @@ export function applyPerfectRulesClash(
   ];
 
   const systemGroups = [
+    ...(officialFastNames.length > 0
+      ? [
+          {
+            name: OFFICIAL_FAST_GROUP,
+            type: 'url-test' as const,
+            proxies: officialFastNames,
+            url: TEST_URL,
+            interval: 3600,
+            tolerance: 150,
+            lazy: true,
+          },
+        ]
+      : []),
     {
       name: AUTO_SELECT_GROUP,
       type: 'url-test' as const,
@@ -454,6 +478,8 @@ export function applyPerfectRulesClash(
     'log-level: warning',
     'ipv6: false',
     'tcp-concurrent: true',
+    'keep-alive-idle: 60',
+    'keep-alive-interval: 15',
     'unified-delay: true',
     'find-process-mode: always',
     'geodata-mode: true',
