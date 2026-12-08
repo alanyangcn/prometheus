@@ -74,6 +74,7 @@ const SELECT_ONLY_REGIONS = new Set<string>([
   '🌍 其他地区 [系统]',
 ]);
 
+const STABLE_FALLBACK_GROUP = '🛡️ 稳定优先 [系统]';
 const OFFICIAL_FAST_GROUP = '⚡ 官方高速 [系统]';
 const OFFICIAL_FAST_PATTERN = /(?:⚡|官方高速|官方优选|CF优选)/i;
 const OTHER_REGION_GROUP = '🌍 其他地区 [系统]';
@@ -81,6 +82,15 @@ const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
 const ALL_NODES_GROUP = '🌐 全部节点 [系统]';
 const DEFAULT_PROXY_GROUP = '🚀 默认代理 [自选]';
 const TEST_URL = 'https://www.gstatic.com/generate_204';
+const FLEET_DIRECT_HOSTS = [
+  'prometheus.oioi.dpdns.org',
+  'prometheus.ohya.dpdns.org',
+  'prometheus.ohh.qzz.io',
+  'prometheus.kiii.dpdns.org',
+  'sub.oioi.dpdns.org',
+  'xui.kiii.dpdns.org',
+  'sub.529528.xyz',
+];
 
 function yamlQuote(value: string): string {
   return JSON.stringify(value);
@@ -195,10 +205,11 @@ function buildSelectOptions(
 
 function renderProxyGroup(group: {
   name: string;
-  type: 'select' | 'url-test';
+  type: 'select' | 'url-test' | 'fallback';
   proxies: string[];
   url?: string;
   interval?: number;
+  timeout?: number;
   tolerance?: number;
   lazy?: boolean;
 }): string {
@@ -206,10 +217,13 @@ function renderProxyGroup(group: {
     `  - name: ${yamlQuote(group.name)}`,
     `    type: ${group.type}`,
     `    proxies:`,
-    ...group.proxies.map((p) => `      - ${p === 'DIRECT' || p === 'REJECT' ? p : yamlQuote(p)}`),
+    ...group.proxies.map(
+      (p) => `      - ${p === 'DIRECT' || p === 'REJECT' || p === 'REJECT-DROP' ? p : yamlQuote(p)}`,
+    ),
   ];
   if (group.url) lines.push(`    url: ${yamlQuote(group.url)}`);
   if (group.interval !== undefined) lines.push(`    interval: ${group.interval}`);
+  if (group.timeout !== undefined) lines.push(`    timeout: ${group.timeout}`);
   if (group.tolerance !== undefined) lines.push(`    tolerance: ${group.tolerance}`);
   if (group.lazy !== undefined) lines.push(`    lazy: ${group.lazy}`);
   return lines.join('\n');
@@ -262,11 +276,24 @@ export function applyPerfectRulesClash(
   const autoSelectProxies = coreAutoPool.length > 0 ? coreAutoPool : poolNames;
 
   const regionGroupNames = [...regionBuckets.keys()];
-  const systemGroupNames = [
+  const baseSystemGroupNames = [
     ...(officialFastNames.length > 0 ? [OFFICIAL_FAST_GROUP] : []),
     AUTO_SELECT_GROUP,
     ...regionGroupNames,
     ALL_NODES_GROUP,
+  ];
+  const baseSystemSet = new Set(baseSystemGroupNames);
+  const stableFallbackProxies = [
+    OFFICIAL_FAST_GROUP,
+    AUTO_SELECT_GROUP,
+    '🇯🇵 日本节点 [系统]',
+    '🇸🇬 新加坡节点 [系统]',
+    '🇺🇸 美国节点 [系统]',
+    '🇭🇰 香港节点 [系统]',
+  ].filter((name) => baseSystemSet.has(name));
+  const systemGroupNames = [
+    ...(stableFallbackProxies.length > 0 ? [STABLE_FALLBACK_GROUP] : []),
+    ...baseSystemGroupNames,
   ];
 
   const userGroups = [
@@ -275,6 +302,7 @@ export function applyPerfectRulesClash(
       type: 'select' as const,
       proxies: buildSelectOptions(
         [
+          STABLE_FALLBACK_GROUP,
           OFFICIAL_FAST_GROUP,
           AUTO_SELECT_GROUP,
           '🇭🇰 香港节点 [系统]',
@@ -337,11 +365,24 @@ export function applyPerfectRulesClash(
     {
       name: '🛑 广告拦截 [系统]',
       type: 'select' as const,
-      proxies: ['REJECT', 'DIRECT'],
+      proxies: ['REJECT', 'REJECT-DROP', 'DIRECT'],
     },
   ];
 
   const systemGroups = [
+    ...(stableFallbackProxies.length > 0
+      ? [
+          {
+            name: STABLE_FALLBACK_GROUP,
+            type: 'fallback' as const,
+            proxies: stableFallbackProxies,
+            url: TEST_URL,
+            interval: 300,
+            timeout: 5000,
+            lazy: true,
+          },
+        ]
+      : []),
     ...(officialFastNames.length > 0
       ? [
           {
@@ -350,6 +391,7 @@ export function applyPerfectRulesClash(
             proxies: officialFastNames,
             url: TEST_URL,
             interval: 3600,
+            timeout: 5000,
             tolerance: 150,
             lazy: true,
           },
@@ -361,6 +403,7 @@ export function applyPerfectRulesClash(
       proxies: autoSelectProxies,
       url: TEST_URL,
       interval: 3600,
+      timeout: 5000,
       tolerance: 150,
       lazy: true,
     },
@@ -373,6 +416,7 @@ export function applyPerfectRulesClash(
         : {
             url: TEST_URL,
             interval: 3600,
+            timeout: 5000,
             tolerance: 150,
             lazy: true,
           }),
@@ -406,9 +450,10 @@ export function applyPerfectRulesClash(
   ];
 
   // Always bypass proxy for subscription/worker hosts (prevents CF Worker self-loop when updating subscription over VPN)
-  const directHosts = Array.isArray(config?.HOSTS)
-    ? [...new Set(config.HOSTS.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean))]
+  const configHosts = Array.isArray(config?.HOSTS)
+    ? config.HOSTS.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean)
     : [];
+  const directHosts = [...new Set([...configHosts, ...FLEET_DIRECT_HOSTS])];
 
   const rules = [
     ...directHosts.map((host) => `DOMAIN,${host},DIRECT`),

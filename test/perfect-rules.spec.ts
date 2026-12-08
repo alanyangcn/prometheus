@@ -99,10 +99,19 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(out).not.toContain('🇹🇼 台湾节点 [系统]');
     expect(out).not.toContain('🇰🇷 韩国节点 [系统]');
 
-    // Info node and non-core continent/other nodes are excluded from auto-select pool; 1h interval + 150ms tolerance
+    // Info node and non-core continent/other nodes are excluded from auto-select pool; 1h interval + 150ms tolerance + 5s timeout
+    const stableSection = out.split('- name: "🛡️ 稳定优先 [系统]"')[1].split('- name: "♻️ 自动选择 [系统]"')[0];
+    expect(stableSection).toContain('type: fallback');
+    expect(stableSection).toContain('interval: 300');
+    expect(stableSection).toContain('timeout: 5000');
+    expect(out).toContain('      - REJECT-DROP');
+    expect(out).toContain('"DOMAIN,prometheus.oioi.dpdns.org,DIRECT"');
+    expect(out).toContain('"DOMAIN,prometheus.kiii.dpdns.org,DIRECT"');
+    expect(out).toContain("    - 'prometheus.ohya.dpdns.org'");
     const autoSection = out.split('- name: "♻️ 自动选择 [系统]"')[1].split('- name: "🇭🇰 香港节点 [系统]"')[0];
     expect(autoSection).not.toContain('剩余流量：999GB');
     expect(autoSection).toContain('interval: 3600');
+    expect(autoSection).toContain('timeout: 5000');
     expect(autoSection).toContain('tolerance: 150');
     expect(autoSection).toContain('🇭🇰 香港 HK 104.21.81.217');
     expect(autoSection).not.toContain('🇩🇪 德国 DE 104.25.250.220');

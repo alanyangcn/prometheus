@@ -40,7 +40,7 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
             },
             SUB: null,
             SUBNAME: defaultSubName,
-            SUBUpdateTime: 3,
+            SUBUpdateTime: 24,
             TOKEN: await runtime.hashIdentity(hostname + userID),
         },
         订阅转换配置: {
@@ -137,6 +137,8 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
     const currentSubName = String(runtime.config_JSON.优选订阅生成.SUBNAME || '').trim();
     if (!currentSubName || currentSubName === 'Prometheus' || currentSubName === host || currentSubName === `Prometheus-${host}`)
         runtime.config_JSON.优选订阅生成.SUBNAME = defaultSubName;
+    if (!runtime.config_JSON.优选订阅生成.SUBUpdateTime || runtime.config_JSON.优选订阅生成.SUBUpdateTime === 3)
+        runtime.config_JSON.优选订阅生成.SUBUpdateTime = 24;
     if (!runtime.config_JSON.HOSTS)
         runtime.config_JSON.HOSTS = [hostname];
     if (env.HOST)
