@@ -252,8 +252,18 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       if (reset && !write) return json({ error: '请使用 POST' }, 405);
       const update = write && !reset ? await body(request) : undefined;
       if (write && !reset && !object(update)) throw new Error('配置必须是对象');
+      const expected = request.headers.get('X-Config-Version');
       let config: Configuration;
       try {
+        const versionOnly = !write && url.searchParams.get('versionOnly') === '1';
+        if (versionOnly || (reset && expected)) {
+          const current = await env.STORAGE.get('config.json');
+          const currentVersion = current === null ? 'missing' : await revision(current);
+          if (versionOnly) return json({ version: currentVersion });
+          if (currentVersion !== expected) {
+            return json({ error: '配置已变化，未执行重置。请先重新加载并核对配置。' }, 409);
+          }
+        }
         config = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null',
           reset, write && !reset ? 'save' : 'read');
       } catch {
@@ -265,7 +275,6 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       const headers = version ? { 'X-Config-Version': version } : undefined;
       if (reset) record('Init_Config');
       if (!object(update)) return json(config, 200, headers);
-      const expected = request.headers.get('X-Config-Version');
       if (expected && expected !== version) {
         return json({ error: '配置版本已变化，请保留草稿，刷新后核对再保存' }, 409);
       }
@@ -276,7 +285,8 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       if (source !== undefined && saved === config) {
         return json({ success: true, config }, 200, headers);
       }
-      const serialized = JSON.stringify(saved);
+      const normalized: Configuration = await runtime.normalizeSavedConfig(saved);
+      const serialized = JSON.stringify(normalized);
       const nextVersion = await revision(serialized);
       try {
         await env.STORAGE.put('config.json', serialized);
@@ -284,7 +294,7 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
         return json({ error: '配置保存失败，请检查存储' }, 503);
       }
       record('Save_Config');
-      return json({ success: true, config: saved }, 200, { 'X-Config-Version': nextVersion });
+      return json({ success: true, config: normalized }, 200, { 'X-Config-Version': nextVersion });
     }
     if (path === '/api/addresses') {
       if (!write) {
@@ -292,16 +302,26 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
         try { text = await env.STORAGE.get('ADD.txt') ?? ''; }
         catch { return json({ error: '地址库读取失败' }, 503); }
         if (originalPath === '/admin/ADD.txt') return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-        return json({ text });
+        return json({ text }, 200, { 'X-Config-Version': await revision(text) });
       }
       let text: unknown;
       if (originalPath === '/admin/ADD.txt') text = await limitedText(request);
       else { const data = await body(request); text = object(data) ? data.text : null; }
       if (typeof text !== 'string') throw new Error('地址库必须是文本');
-      try { await env.STORAGE.put('ADD.txt', text); }
+      const expected = request.headers.get('X-Config-Version');
+      const headers = expected ? { 'X-Config-Version': await revision(text) } : undefined;
+      try {
+        if (expected) {
+          const current = await env.STORAGE.get('ADD.txt') ?? '';
+          const currentVersion = current === text ? headers?.['X-Config-Version'] : await revision(current);
+          if (currentVersion !== expected) return json({ error: '地址库已变化，未覆盖其他修改。' }, 409);
+          if (current === text) return json({ success: true }, 200, headers);
+        }
+        await env.STORAGE.put('ADD.txt', text);
+      }
       catch { return json({ error: '地址库保存失败，请检查存储' }, 503); }
       record('Save_Custom_IPs');
-      return json({ success: true });
+      return json({ success: true }, 200, headers);
     }
     if (path === '/api/logs') {
       if (write) return json({ error: '日志接口只读' }, 405);

@@ -33,12 +33,21 @@ export const useConfigStore = defineStore('config', () => {
     return start(false, signal => api<Configuration>('/api/config', undefined, signal, { received }));
   }
 
-  async function write(reset: boolean, value: Configuration) {
+  async function resetVersion() {
+    if (pending) await pending.result;
+    if (version) return version;
+    // A deep link can open the reset dialog without ever reading the configuration.
+    const result = await api<{ version: string }>('/api/config?versionOnly=1');
+    if (!result.version) throw new Error('无法核对配置版本，请刷新后再试');
+    return result.version;
+  }
+
+  async function write(reset: boolean, value: Configuration, expected = version) {
     if (pending?.writing) throw new Error('配置正在保存，请稍后再试');
     pending?.controller.abort();
     await start(true, async signal => {
-      if (reset) return api<Configuration>('/api/config/reset', {}, signal, { received });
-      const response = await api<{ config?: Configuration }>('/api/config', value, signal, { expected: version, received });
+      if (reset) return api<Configuration>('/api/config/reset', {}, signal, { expected, received });
+      const response = await api<{ config?: Configuration }>('/api/config', value, signal, { expected, received });
       return response?.config ?? api<Configuration>('/api/config', undefined, signal, { received });
     });
   }
@@ -49,5 +58,5 @@ export const useConfigStore = defineStore('config', () => {
     version = undefined;
     data.value = null;
   }
-  return { data, load, save: (value: Configuration) => write(false, value), reset: () => write(true, {}), clear };
+  return { data, load, save: (value: Configuration) => write(false, value), resetVersion, reset: (expected?: string) => write(true, {}, expected), clear };
 });

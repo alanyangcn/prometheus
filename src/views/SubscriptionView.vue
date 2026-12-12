@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageState from '../components/PageState.vue';
+import ConfigConflict from '../components/ConfigConflict.vue';
 import UnsavedChanges from '../components/UnsavedChanges.vue';
 import { useToastMessage } from '../composables/useToast';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
@@ -16,18 +17,29 @@ const store = useConfigStore();
 const draft = ref<Configuration | null>(null);
 const addresses = ref('');
 const savedAddresses = ref('');
+let addressVersion: string | undefined;
+function received(value: string | null) { addressVersion = value ?? undefined; }
+async function reloadAddresses(keep: boolean) {
+  const list = await api<{ text: string }>('/api/addresses', undefined, controller.signal, { received });
+  savedAddresses.value = list.text;
+  if (!keep) addresses.value = list.text;
+}
 const busy = ref(false), error = useToastMessage('error'), message = useToastMessage('success');
 const settingsChanged = computed(() => !!draft.value &&
   JSON.stringify(readGroup(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成));
 const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || settingsChanged.value));
 async function load() {
   loading.value = true; loadError.value = '';
-  try { const [config, list] = await Promise.all([store.load(), api<{text:string}>('/api/addresses', undefined, controller.signal)]); draft.value = snapshot(config); addresses.value = savedAddresses.value = list.text; }
+  try { const [config] = await Promise.all([store.load(), reloadAddresses(false)]); draft.value = snapshot(config); }
   catch (cause) { loadError.value = cause instanceof Error ? cause.message : '加载失败'; }
   finally { loading.value = false; }
 }
 onMounted(load);
 function cancel() { addresses.value = savedAddresses.value; if (store.data) draft.value = snapshot(store.data); error.value = ''; message.value = '已取消未保存的修改'; }
+const conflictDialog = ref<InstanceType<typeof ConfigConflict> | null>(null);
+function restoreDraft(value: Configuration) {
+  draft.value = value;
+}
 async function save() {
   if (!draft.value || !changed.value || busy.value) return;
   busy.value = true; error.value = ''; message.value = '';
@@ -44,18 +56,19 @@ async function save() {
     const text = addresses.value;
     const addressChanged = text !== savedAddresses.value;
     if (addressChanged) {
-      await api('/api/addresses', { text });
+      await api('/api/addresses', { text }, controller.signal, { expected: addressVersion, received });
       savedAddresses.value = text;
     }
     try {
       if (prepared) await store.save(prepared);
     } catch (cause) {
       if (!addressChanged) throw cause;
+      if (conflictDialog.value?.open(cause, true)) return;
       throw new Error(`地址库已保存，但订阅设置保存失败：${cause instanceof Error ? cause.message : '请重试'}`);
     }
     draft.value = snapshot(store.data!);
     message.value = '优选订阅设置已保存';
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : '保存失败'; }
+  } catch (cause) { if (conflictDialog.value?.open(cause)) return; error.value = cause instanceof Error ? cause.message : '保存失败'; }
   finally { busy.value = false; }
 }
 </script>
@@ -65,6 +78,7 @@ async function save() {
 <p class="page-description">决定订阅中的地址来源；这里不会修改节点协议和上游代理。</p>
 
     <PageState :loading="loading" :error="loadError" @retry="load" />
+<ConfigConflict ref="conflictDialog" :draft="draft" @resolved="restoreDraft" :reload-addresses="reloadAddresses" />
 <UnsavedChanges :changed="changed" :busy="busy" />
 <form v-if="draft && !loading && !loadError" class="card" @submit.prevent="save">
       <fieldset class="subscription-fields" :disabled="busy"><PreferredSubscription :model="draft" v-model:addresses="addresses" /></fieldset>

@@ -375,3 +375,55 @@ it('limits streaming request bytes across chunks and decodes split UTF-8', async
   expect((await limitedText(stream(0))).endsWith('日')).toBe(true);
   await expect(limitedText(stream(1))).rejects.toThrow('1 MiB');
 });
+
+describe('Management version checks and derived fields', () => {
+  it('returns the same derived link and path as a fresh read without a second config read', async () => {
+    const f = fixture(), cookie = await login(f);
+    const first = await f.request('/api/config', undefined, cookie);
+    const get = vi.spyOn(f.env.STORAGE, 'get');
+    const response = await f.request('/api/config', { PATH: '/changed', 协议类型: 'trojan', 优选订阅生成: { SUBNAME: 'new' } },
+      cookie, undefined, first.headers.get('X-Config-Version')!);
+    expect(response.status).toBe(200);
+    expect(get.mock.calls.filter(([key]) => key === 'config.json')).toHaveLength(1);
+    const { config } = await response.json() as { config: { LINK: string; 完整节点路径: string } };
+    expect(config.LINK).toMatch(/^trojan:.*#new$/);
+    expect(config.完整节点路径).toBe('/changed');
+    const fresh = await f.request('/api/config', undefined, cookie);
+    expect(await fresh.json()).toMatchObject({ LINK: config.LINK, 完整节点路径: config.完整节点路径 });
+    expect(fresh.headers.get('X-Config-Version')).toBe(response.headers.get('X-Config-Version'));
+  });
+
+  it('checks reset versions before changing storage even with absent or damaged config', async () => {
+    const f = fixture(), cookie = await login(f);
+    const version = async () => (await (await f.request('/api/config?versionOnly=1', undefined, cookie)).json() as {version:string}).version;
+    const put = vi.spyOn(f.env.STORAGE, 'put');
+    const empty = await version();
+    f.data.set('config.json', '{broken');
+    const damaged = await version();
+    expect((await f.request('/api/config/reset', {}, cookie, undefined, empty)).status).toBe(409);
+    expect(put).not.toHaveBeenCalled();
+    expect(f.data.get('config.json')).toBe('{broken');
+    const reset = await f.request('/api/config/reset', {}, cookie, undefined, damaged);
+    expect(reset.status).toBe(200);
+    expect(reset.headers.get('X-Config-Version')).toBe(await version());
+    put.mockClear();
+    expect((await f.request('/api/config/reset', {}, cookie, undefined, damaged)).status).toBe(409);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('rejects stale address lists and skips identical writes and their logs', async () => {
+    const f = fixture(), cookie = await login(f);
+    const initial = await f.request('/api/addresses', undefined, cookie);
+    const before = initial.headers.get('X-Config-Version')!;
+    const save = (text: string, version: string) => f.request('/api/addresses', { text }, cookie, undefined, version);
+    const saved = await save('one.example', before);
+    const after = saved.headers.get('X-Config-Version')!;
+    expect(after).toBeTruthy();
+    expect(after).not.toBe(before);
+    const put = vi.spyOn(f.env.STORAGE, 'put');
+    expect((await save('two.example', before)).status).toBe(409);
+    expect((await save('one.example', after)).status).toBe(200);
+    expect(put).not.toHaveBeenCalled();
+    expect(f.data.get('ADD.txt')).toBe('one.example');
+  });
+});

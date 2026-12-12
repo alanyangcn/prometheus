@@ -87,3 +87,29 @@ it('sends the loaded version and refreshes on next load after a conflict', async
   expect(store.data).toEqual({ old: true });
   expect(await store.load()).toEqual({ latest: true });
 });
+
+it('freezes the reset version at confirmation and keeps cached data on a conflict', async () => {
+  const store = useConfigStore(createPinia());
+  const fetchMock = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ version: 'before' }))
+    .mockResolvedValueOnce(Response.json({ current: true }, { headers: { 'X-Config-Version': 'after' } }))
+    .mockResolvedValueOnce(Response.json({ error: '配置已变化' }, { status: 409 }));
+  const expected = await store.resetVersion();
+  await store.load();
+  expect(await store.resetVersion()).toBe('after');
+  await expect(store.reset(expected)).rejects.toMatchObject({ resource: 'config' });
+  expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({ 'X-Config-Version': 'before' });
+  expect(store.data).toEqual({ current: true });
+});
+
+it('replays only local edits and lists conflicting keys without values', async () => {
+  const { recoverDraft } = await import('../src/features/configuration/recover');
+  const before = { group: { same: 1, edited: 1, both: 'first' }, list: ['a'], enabled: false };
+  const draft = { group: { same: 1, edited: 2, both: 'local' }, list: ['b'], enabled: true };
+  const latest = { group: { same: 3, edited: 1, both: 'remote' }, list: ['c'], enabled: true };
+  const { result, conflicts } = recoverDraft(before, draft, latest);
+  expect(result).toEqual({ group: { same: 3, edited: 2, both: 'local' }, list: ['b'], enabled: true });
+  expect(conflicts).toEqual(['group.both', 'list']);
+  expect(latest.group.both).toBe('remote');
+  expect(draft.group.same).toBe(1);
+});

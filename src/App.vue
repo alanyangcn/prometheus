@@ -13,6 +13,7 @@ const menuOpen = ref(false), pageVersion = ref(0);
 const resetDialog = ref<InstanceType<typeof ResetConfiguration> | null>(null);
 const error = useToastMessage('error'), notice = useToastMessage('success');
 const isLogin = computed(() => route.path === '/spark');
+const buildRevision = import.meta.env.VITE_BUILD_REVISION;
 const navigation = [
   { path: '/illumination', label: '概览', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z', group: '工作空间' },
   { path: '/illumination/subscription', label: '订阅来源', icon: 'M4 5h16M4 12h10M4 19h7m7-5v7m-3-3 3 3 3-3' },
@@ -47,7 +48,7 @@ async function logout() {
           <RouterLink :to="item.path" @click="menuOpen = false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>{{ item.label }}</RouterLink>
         </template>
       </nav>
-      <div class="sidebar-footer"><a href="/" target="_blank" rel="noopener">打开公开首页 <span aria-hidden="true">↗</span></a><span>Prometheus · v1.0.0</span></div>
+      <div class="sidebar-footer"><a href="/" target="_blank" rel="noopener">打开公开首页 <span aria-hidden="true">↗</span></a><span>Prometheus · {{ buildRevision }}</span></div>
     </aside>
     <div class="workspace-body">
       <header class="workspace-header">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageState from '../components/PageState.vue';
+import ConfigConflict from '../components/ConfigConflict.vue';
 import UnsavedChanges from '../components/UnsavedChanges.vue';
 import { useToastMessage } from '../composables/useToast';
 import { vGlassDialog } from '../features/appearance/glassDialog';
@@ -56,6 +57,11 @@ function setALPN(event: Event) {
 function confirmDialog() { if (dialogKind.value === 'alpn') draft.value!.ALPN = pendingALPN.value; else if (dialogKind.value === 'tls') group(draft.value!, 'SS').TLS = false; close(); }
 function fragment(value: string, event: Event) { draft.value!.TLS分片 = (event.target as HTMLInputElement).checked ? value : null; }
 function resolve(action: 'chrome' | 'firefox' | 'disable') { if (draft.value) resolveEchConflict(draft.value, action); }
+const conflictDialog = ref<InstanceType<typeof ConfigConflict> | null>(null);
+function restoreDraft(value: Configuration) {
+  draft.value = value;
+  original.value = snapshot(store.data!);
+}
 async function save() {
   if (!draft.value || !changed.value || busy.value) return;
   if (conflict.value) { error.value = '请先解决 ECH 与浏览器指纹的冲突'; return; }
@@ -64,7 +70,7 @@ async function save() {
     if (has('完整节点路径')) normalizePath();
     const prepared = prepareNodeSettings(draft.value, navigator.userAgent);
     await store.save(prepared); reset(store.data!); message.value = '节点配置已保存';
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : '保存失败'; } finally { busy.value = false; }
+  } catch (cause) { if (conflictDialog.value?.open(cause)) return; error.value = cause instanceof Error ? cause.message : '保存失败'; } finally { busy.value = false; }
 }
 </script>
 <template>
@@ -73,6 +79,7 @@ async function save() {
 <p class="page-description">配置节点身份、连接协议和 ECH，保存后在客户端更新订阅。</p>
 
     <PageState :loading="loading" :error="loadError" @retry="load" />
+<ConfigConflict ref="conflictDialog" :draft="draft" @resolved="restoreDraft" />
 <UnsavedChanges :changed="changed" :busy="busy" />
 <form v-if="draft && !loading && !loadError" class="card node-form" @submit.prevent="save">
       <fieldset :disabled="busy" class="node-fields">

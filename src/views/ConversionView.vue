@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageState from '../components/PageState.vue';
+import ConfigConflict from '../components/ConfigConflict.vue';
 import UnsavedChanges from '../components/UnsavedChanges.vue';
 import { useToastMessage, showToast } from '../composables/useToast';
 import { vGlassDialog } from '../features/appearance/glassDialog';
@@ -46,12 +47,18 @@ async function openBackend() {
 function chooseService() {if (serviceChoice.value !== 'custom') backend.value = serviceChoice.value; verifiedKey.value = '';}
 async function verifyBackend() {modalBusy.value = true; modalError.value = ''; verifiedKey.value = ''; try { const key = currentKey.value; const result = await api<{baseURL:string;version:string}>('/api/tools/converter-check',{baseURL:backend.value,config:conversion.value.SUBCONFIG}); if (key !== currentKey.value) throw new Error('地址或配置已变化，请重新验证'); verifiedBase.value = result.baseURL; verifiedKey.value = key; version.value = result.version; showToast('订阅转换后端验证成功');} catch (cause) {modalError.value = cause instanceof Error ? cause.message : '验证失败';} finally {modalBusy.value = false;} }
 function confirmBackend() {if (!canConfirm.value) return; conversion.value.SUBAPI = verifiedBase.value; dialog.value?.close(); message.value = '已填入验证后的转换后端，请保存配置';}
-async function save() {if (!draft.value || !changed.value || busy.value) return; error.value = ''; message.value = ''; busy.value = true; try { const patch = snapshot(conversion.value); const checked = await api<{baseURL:string}>('/api/tools/converter-check',{baseURL:patch.SUBAPI,config:patch.SUBCONFIG}); patch.SUBAPI = checked.baseURL; await store.save({订阅转换配置:patch}); draft.value = snapshot(store.data!); syncPreset(); message.value = '订阅转换配置已保存';} catch (cause) {error.value = cause instanceof Error ? cause.message : '保存失败';} finally {busy.value = false;} }
+const conflictDialog = ref<InstanceType<typeof ConfigConflict> | null>(null);
+function restoreDraft(value: Configuration) {
+  draft.value = value;
+  syncPreset();
+}
+async function save() {if (!draft.value || !changed.value || busy.value) return; error.value = ''; message.value = ''; busy.value = true; try { const patch = snapshot(conversion.value); const checked = await api<{baseURL:string}>('/api/tools/converter-check',{baseURL:patch.SUBAPI,config:patch.SUBCONFIG}); patch.SUBAPI = checked.baseURL; await store.save({订阅转换配置:patch}); draft.value = snapshot(store.data!); syncPreset(); message.value = '订阅转换配置已保存';} catch (cause) { if (conflictDialog.value?.open(cause)) return; error.value = cause instanceof Error ? cause.message : '保存失败';} finally {busy.value = false;} }
 </script>
 <template>
 <section class="management-page"><h1 class="page-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span>订阅转换</span></h1>
 <p class="page-description">为 Clash、Sing-box 等客户端配置转换后端与规则。</p>
 <PageState :loading="loading" :error="loadError" @retry="load" />
+<ConfigConflict ref="conflictDialog" :draft="draft" @resolved="restoreDraft" />
 <UnsavedChanges :changed="changed" :busy="busy" />
 <form v-if="draft && !loading && !loadError" class="card" @submit.prevent="save"><fieldset :disabled="busy" class="conversion-fields">
 <div class="conversion-row"><label for="conversion-backend">订阅转换后端</label><input id="conversion-backend" :value="conversion.SUBAPI" readonly placeholder="https://converter.example.com" title="点击验证和设置后端" @click="openBackend" @keydown.enter.prevent="openBackend" /></div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageState from '../components/PageState.vue';
+import ConfigConflict from '../components/ConfigConflict.vue';
 import UnsavedChanges from '../components/UnsavedChanges.vue';
 import { useToastMessage } from '../composables/useToast';
 import { vGlassDialog } from '../features/appearance/glassDialog';
@@ -44,6 +45,11 @@ async function load() { loading.value = true; loadError.value = ''; try { const 
 onMounted(load);
 onBeforeUnmount(() => dialog.value?.close());
 function cancel() { if (store.data) { const restored = snapshot(store.data); draft.value = restored; syncSavedVerification(restored); } else verification.value = ''; error.value = ''; message.value = '已取消未保存的修改'; }
+const conflictDialog = ref<InstanceType<typeof ConfigConflict> | null>(null);
+function restoreDraft(value: Configuration) {
+  draft.value = value;
+  syncSavedVerification(snapshot(store.data!));
+}
 async function save() {
   if (!draft.value || !changed.value || busy.value) return; error.value = ''; message.value = '';
   const rev = group(draft.value, '反代');
@@ -52,7 +58,7 @@ async function save() {
   if (proxy.启用 && verification.value !== verificationKey.value) { error.value = '请先验证当前代理账号'; return; }
   busy.value = true;
   try { await store.save(prepareSettings({反代: snapshot(rev)}, navigator.userAgent)); const updated = snapshot(store.data!); draft.value = updated; syncSavedVerification(updated); message.value = '上游代理已保存'; }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : '保存失败'; } finally { busy.value = false; }
+  catch (cause) { if (conflictDialog.value?.open(cause)) return; error.value = cause instanceof Error ? cause.message : '保存失败'; } finally { busy.value = false; }
 }
 </script>
 <template>
@@ -60,6 +66,7 @@ async function save() {
 <p class="page-description">设置 Worker 连接目标时使用的落地地址或代理账号。</p>
 
 <PageState :loading="loading" :error="loadError" @retry="load" />
+<ConfigConflict ref="conflictDialog" :draft="draft" @resolved="restoreDraft" />
 <UnsavedChanges :changed="changed" :busy="busy" />
 <form v-if="draft && !loading && !loadError" class="card cdn-form" @submit.prevent="save">
 <fieldset class="cdn-fields" :disabled="busy">

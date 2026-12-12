@@ -4,6 +4,10 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
+export class VersionConflict extends Error {
+  constructor(message: string, readonly resource: 'config' | 'addresses') { super(message); }
+}
+
 interface ConfigVersion {
   expected?: string;
   received: (value: string | null) => void;
@@ -59,6 +63,9 @@ async function request<T>(path: string, payload: unknown, signal: AbortSignal, v
     const message = data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
       ? data.error
       : `请求失败 (${response.status})`;
+    if (response.status === 409 && version) {
+      throw new VersionConflict(message, rawPath === '/api/addresses' ? 'addresses' : 'config');
+    }
     throw new Error(message);
   }
   version?.received(response.headers.get('X-Config-Version'));

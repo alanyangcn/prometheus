@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,17 @@ function injectStorageKvBinding(): Plugin {
   };
 }
 
+function buildRevision(): string {
+  const sha = process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA;
+  if (sha && /^[a-f0-9]{40}$/i.test(sha)) return sha.slice(0, 8);
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return git('rev-parse', 'HEAD').slice(0, 8) + (git('status', '--porcelain') ? '-dev' : '');
+  } catch { return 'local'; }
+}
+
 export default defineConfig({
+  define: { 'import.meta.env.VITE_BUILD_REVISION': JSON.stringify(buildRevision()) },
   plugins: [vue(), cloudflare(), obfuscateClient(), injectStorageKvBinding()],
   build: { minify: true, cssMinify: true, sourcemap: false },
   environments: { client: { build: {

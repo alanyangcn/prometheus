@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import { useToastMessage } from '../composables/useToast';
+import { VersionConflict } from '../api/client';
 import { onBeforeUnmount, ref } from 'vue';
 import { useConfigStore } from '../stores/config';
 import { vGlassDialog } from '../features/appearance/glassDialog';
 const emit = defineEmits<{ reset: [] }>();
 const store = useConfigStore();
 const dialog = ref<HTMLDialogElement | null>(null);
-const busy = ref(false), error = useToastMessage('error');
-function open() { error.value = ''; if (dialog.value && !dialog.value.open) { dialog.value.showModal(); dialog.value.focus({ preventScroll: true }); } }
+const busy = ref(false), error = ref('');
+const expected = ref<string>();
+async function open() {
+  if (!dialog.value || dialog.value.open) return;
+  error.value = '';
+  expected.value = undefined;
+  dialog.value.showModal();
+  dialog.value.focus({ preventScroll: true });
+  busy.value = true;
+  try { expected.value = await store.resetVersion(); }
+  catch { error.value = '无法读取配置版本，请关闭后重试。'; }
+  finally { busy.value = false; }
+}
 function cancel() { if (!busy.value) dialog.value?.close(); }
 async function reset() {
-  if (busy.value) return;
+  if (busy.value || !expected.value) return;
   busy.value = true; error.value = '';
-  try { await store.reset(); dialog.value?.close(); emit('reset'); }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : '重置失败，请稍后重试'; }
+  try { await store.reset(expected.value); dialog.value?.close(); emit('reset'); }
+  catch (cause) {
+    if (cause instanceof VersionConflict) expected.value = undefined;
+    error.value = cause instanceof Error ? cause.message : '重置失败，请稍后重试';
+  }
   finally { busy.value = false; }
 }
 defineExpose({ open });
@@ -25,7 +39,8 @@ onBeforeUnmount(() => dialog.value?.close());
     <p id="reset-description">重置配置将会初始化所有设置，包括订阅生成、节点信息、反代配置等。此操作不可撤销，请谨慎操作。</p>
     <p class="reset-question"><strong>确定是否完全重置配置？</strong></p>
 
-    <div class="reset-actions"><button type="button" class="confirm-reset" :disabled="busy" @click="reset">{{ busy ? '正在重置…' : '确定重置' }}</button><button type="button" class="secondary" :disabled="busy" @click="cancel">取消重置</button></div>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <div class="reset-actions"><button type="button" class="confirm-reset" :disabled="busy || !expected" @click="reset">{{ busy ? (expected ? '正在重置…' : '核对版本…') : '确定重置' }}</button><button type="button" class="secondary" :disabled="busy" @click="cancel">取消重置</button></div>
   </dialog>
 </template>
 <style scoped>
