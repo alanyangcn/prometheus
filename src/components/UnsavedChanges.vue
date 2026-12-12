@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
+import { useDraftGuard } from '../composables/useDraftGuard';
 import { useSessionStore } from '../stores/session';
 import { vGlassDialog } from '../features/appearance/glassDialog';
 const session = useSessionStore();
@@ -8,10 +9,13 @@ const props = defineProps<{ changed: boolean; busy?: boolean }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 let settle: ((leave: boolean) => void) | undefined;
 function finish(leave: boolean) { const resolve = settle; settle = undefined; dialog.value?.close(); resolve?.(leave); }
-onBeforeRouteLeave(() => {
+async function confirmLeave() {
   if (!session.state.authenticated || !props.changed && !props.busy) return true;
-  return new Promise<boolean>(resolve => { settle?.(false); settle = resolve; dialog.value?.showModal(); });
-});
+  if (settle || !dialog.value) return false;
+  return new Promise<boolean>(resolve => { settle = resolve; dialog.value?.showModal(); });
+}
+useDraftGuard(confirmLeave);
+onBeforeRouteLeave(confirmLeave);
 function beforeUnload(event: BeforeUnloadEvent) { if (props.changed || props.busy) { event.preventDefault(); event.returnValue = ''; } }
 onMounted(() => window.addEventListener('beforeunload', beforeUnload));
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', beforeUnload); finish(false); });

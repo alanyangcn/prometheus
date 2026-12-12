@@ -5,6 +5,7 @@ import { useTheme } from './composables/useTheme';
 import { useToastMessage } from './composables/useToast';
 import { useSessionStore } from './stores/session';
 import { useConfigStore } from './stores/config';
+import { provideDraftGuard } from './composables/useDraftGuard';
 import AppToast from './components/AppToast.vue';
 import ResetConfiguration from './components/ResetConfiguration.vue';
 const route = useRoute(), router = useRouter(), session = useSessionStore(), configStore = useConfigStore();
@@ -29,9 +30,14 @@ function closeMenu(event: KeyboardEvent) { if (event.key === 'Escape') menuOpen.
 onMounted(() => document.addEventListener('keydown', closeMenu));
 onUnmounted(() => document.removeEventListener('keydown', closeMenu));
 function configurationReset() { pageVersion.value++; notice.value = '配置已重置为默认值'; }
+const confirmLeave = provideDraftGuard();
+const loggingOut = ref(false);
 async function logout() {
+  if (loggingOut.value || !(await confirmLeave())) return;
+  loggingOut.value = true;
   try { await session.logout(); configStore.clear(); await router.push('/spark'); }
   catch (cause) { error.value = cause instanceof Error ? cause.message : '退出失败'; }
+  finally { loggingOut.value = false; }
 }
 </script>
 <template>
@@ -40,7 +46,7 @@ async function logout() {
   <div v-else-if="session.state.authenticated" class="shell illumination-shell" :class="{ 'menu-open': menuOpen }">
     <a class="skip-link" href="#workspace-main">跳到页面内容</a>
     <button v-if="menuOpen" type="button" class="sidebar-backdrop secondary" aria-label="关闭导航菜单" @click="menuOpen = false" />
-    <aside id="management-sidebar" class="workspace-sidebar" :inert="!session.state.authenticated">
+    <aside id="management-sidebar" class="workspace-sidebar" :inert="loggingOut || !session.state.authenticated">
       <RouterLink to="/illumination" class="brand"><img src="/favicon.svg" class="brand-mark" alt="" width="30" height="30" /><span>Prometheus<small>隧道与订阅管理</small></span></RouterLink>
       <nav aria-label="管理导航">
         <template v-for="item in navigation" :key="item.path">
@@ -50,10 +56,10 @@ async function logout() {
       </nav>
       <div class="sidebar-footer"><a href="/" target="_blank" rel="noopener">打开公开首页 <span aria-hidden="true">↗</span></a><span>Prometheus · {{ buildRevision }}</span></div>
     </aside>
-    <div class="workspace-body">
+    <div class="workspace-body" :inert="loggingOut">
       <header class="workspace-header">
         <div class="workspace-location"><button type="button" class="secondary menu-toggle" aria-controls="management-sidebar" :aria-expanded="menuOpen" :aria-label="menuOpen ? '关闭导航菜单' : '打开导航菜单'" @click="menuOpen = !menuOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button><span>管理后台 <span class="breadcrumb-slash">/</span> <strong>{{ currentPage }}</strong></span></div>
-        <nav class="header-actions" aria-label="账号与外观"><button type="button" class="secondary icon-button" :aria-label="dark ? '切换浅色模式' : '切换深色模式'" :title="dark ? '切换浅色模式' : '切换深色模式'" @click="toggleTheme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path v-if="dark" d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/><circle v-if="dark" cx="12" cy="12" r="4"/><path v-else d="M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10Z"/></svg></button><button type="button" class="secondary" @click="logout">退出登录</button></nav>
+        <nav class="header-actions" aria-label="账号与外观"><button type="button" class="secondary icon-button" :aria-label="dark ? '切换浅色模式' : '切换深色模式'" :title="dark ? '切换浅色模式' : '切换深色模式'" @click="toggleTheme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path v-if="dark" d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/><circle v-if="dark" cx="12" cy="12" r="4"/><path v-else d="M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10Z"/></svg></button><button type="button" class="secondary" :disabled="loggingOut" @click="logout">退出登录</button></nav>
       </header>
       <main id="workspace-main" tabindex="-1"><RouterView :key="`${route.path}-${pageVersion}`" /></main>
       <footer class="workspace-footer"><span>修改设置后，请在客户端更新订阅。</span><button type="button" class="secondary reset-trigger" @click="resetDialog?.open()">重置配置</button></footer>

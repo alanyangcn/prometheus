@@ -10,13 +10,17 @@ const busy = ref(false), error = ref('');
 const expected = ref<string>();
 async function open() {
   if (!dialog.value || dialog.value.open) return;
-  error.value = '';
-  expected.value = undefined;
   dialog.value.showModal();
   dialog.value.focus({ preventScroll: true });
+  await checkVersion();
+}
+async function checkVersion() {
+  if (busy.value) return;
+  error.value = '';
+  expected.value = undefined;
   busy.value = true;
   try { expected.value = await store.resetVersion(); }
-  catch { error.value = '无法读取配置版本，请关闭后重试。'; }
+  catch { error.value = '无法读取配置版本，请稍后重试。'; }
   finally { busy.value = false; }
 }
 function cancel() { if (!busy.value) dialog.value?.close(); }
@@ -25,8 +29,10 @@ async function reset() {
   busy.value = true; error.value = '';
   try { await store.reset(expected.value); dialog.value?.close(); emit('reset'); }
   catch (cause) {
-    if (cause instanceof VersionConflict) expected.value = undefined;
-    error.value = cause instanceof Error ? cause.message : '重置失败，请稍后重试';
+    expected.value = undefined;
+    error.value = cause instanceof VersionConflict
+      ? '服务器配置已变化，重置已取消。重新核对后需要再次确认，重置将覆盖最新修改。'
+      : '未能确认重置结果，请先刷新配置核对。';
   }
   finally { busy.value = false; }
 }
@@ -40,7 +46,11 @@ onBeforeUnmount(() => dialog.value?.close());
     <p class="reset-question"><strong>确定是否完全重置配置？</strong></p>
 
     <p v-if="error" role="alert">{{ error }}</p>
-    <div class="reset-actions"><button type="button" class="confirm-reset" :disabled="busy || !expected" @click="reset">{{ busy ? (expected ? '正在重置…' : '核对版本…') : '确定重置' }}</button><button type="button" class="secondary" :disabled="busy" @click="cancel">取消重置</button></div>
+    <div class="reset-actions">
+      <button v-if="!expected && !busy" type="button" class="secondary" @click="checkVersion">重新核对版本</button>
+      <button v-else type="button" class="confirm-reset" :disabled="busy || !expected" @click="reset">{{ busy ? (expected ? '正在重置…' : '核对版本…') : '确定重置' }}</button>
+      <button type="button" class="secondary" :disabled="busy" @click="cancel">取消重置</button>
+    </div>
   </dialog>
 </template>
 <style scoped>
@@ -52,7 +62,7 @@ onBeforeUnmount(() => dialog.value?.close());
 .reset-dialog h2 { font-size: 21px; font-weight: 600; letter-spacing: -.5px; margin: 0 0 18px; }
 .reset-dialog p { font-size: 13px; line-height: 1.9; margin: 14px 0; color: #6d7c92; }
 .reset-dialog .reset-question { color: #3e5069; margin-top: 20px; }
-.reset-actions { display: flex; gap: 10px; margin-top: 26px; }
+.reset-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .reset-dialog button { min-height: 44px; padding: 11px 18px; border-radius: 999px; font-size: 13px; -webkit-tap-highlight-color: transparent; }
 .reset-dialog button.confirm-reset { background: linear-gradient(180deg,#eb6a70,#d94e59); color: white; border: 1px solid #ffffff40; box-shadow: inset 0 1px 1px #ffffff66,0 4px 12px #c8434e20; }
 .reset-dialog button.confirm-reset:hover { background: linear-gradient(180deg,#ed7a7f,#df5963); }

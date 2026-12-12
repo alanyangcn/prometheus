@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useConfigStore } from '../stores/config';
 import ShareLink from '../components/ShareLink.vue';
+import ConfigBackup from '../components/ConfigBackup.vue';
 import PageState from '../components/PageState.vue';
 import SubscriptionTokenHelp from '../components/SubscriptionTokenHelp.vue';
 import { subscriptionLinks } from '../features/sharing/links';
@@ -44,6 +45,7 @@ const summary = computed(() => [
         <p class="hint subscription-note">Clash、Sing-box 等格式可能依赖订阅转换服务；遇到导入错误时，可检查转换后端。</p>
       </section>
       <div class="dashboard-shortcuts"><RouterLink to="/illumination/subscription"><span class="shortcut-number">01</span><div><strong>选择订阅来源</strong><p>随机地址、自定义地址或已有生成器</p></div><span aria-hidden="true">→</span></RouterLink><RouterLink to="/illumination/cdn"><span class="shortcut-number">02</span><div><strong>设置上游代理</strong><p>PROXYIP 或自己的代理账号</p></div><span aria-hidden="true">→</span></RouterLink></div>
+      <ConfigBackup />
     </template>
   </section>
 </template>

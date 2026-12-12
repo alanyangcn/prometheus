@@ -35,8 +35,8 @@ export const useConfigStore = defineStore('config', () => {
 
   async function resetVersion() {
     if (pending) await pending.result;
-    if (version) return version;
-    // A deep link can open the reset dialog without ever reading the configuration.
+    if (version && !stale) return version;
+    // A separate version check must not advance the base version of an open draft.
     const result = await api<{ version: string }>('/api/config?versionOnly=1');
     if (!result.version) throw new Error('无法核对配置版本，请刷新后再试');
     return result.version;

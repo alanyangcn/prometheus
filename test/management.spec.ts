@@ -427,3 +427,24 @@ describe('Management version checks and derived fields', () => {
     expect(f.data.get('ADD.txt')).toBe('one.example');
   });
 });
+
+it('restores a portable backup through the versioned API without replacing instance identity', async () => {
+  const { portableConfig, previewBackup } = await import('../src/features/configuration/backup');
+  const f = fixture(), cookie = await login(f);
+  const load = async () => {
+    const response = await f.request('/api/config', undefined, cookie);
+    return { version: response.headers.get('X-Config-Version')!, config: await response.json() as import('../shared/config').Configuration };
+  };
+  const initial = await load();
+  const backup = portableConfig(initial.config);
+  expect((await f.request('/api/config', { PATH: '/changed' }, cookie, undefined, initial.version)).status).toBe(200);
+  const current = await load();
+  const preview = previewBackup(backup, current.config);
+  expect(preview.changes).toEqual(['节点设置']);
+  const restore = await f.request('/api/config', preview.patch, cookie, undefined, current.version);
+  expect(restore.status).toBe(200);
+  const restored = await load();
+  expect(restored.config.PATH).toBe(initial.config.PATH);
+  expect(restored.config.UUID).toBe(f.env.UUID);
+  expect(restored.config.优选订阅生成).toEqual(initial.config.优选订阅生成);
+});

@@ -113,3 +113,35 @@ it('replays only local edits and lists conflicting keys without values', async (
   expect(latest.group.both).toBe('remote');
   expect(draft.group.same).toBe(1);
 });
+
+it('rechecks the version after a reset conflict without advancing the draft version', async () => {
+  const store = useConfigStore(createPinia());
+  const fetchMock = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ original: true }, { headers: { 'X-Config-Version': 'v1' } }))
+    .mockResolvedValueOnce(Response.json({ error: '版本已变化' }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ version: 'v2' }))
+    .mockResolvedValueOnce(Response.json({ error: '版本已变化' }, { status: 409 }));
+  await store.load();
+  await expect(store.reset(await store.resetVersion())).rejects.toMatchObject({ resource: 'config' });
+  expect(await store.resetVersion()).toBe('v2');
+  expect(fetchMock.mock.calls[2][0]).toBe('/api/config?versionOnly=1');
+  await expect(store.save({ original: false })).rejects.toMatchObject({ resource: 'config' });
+  expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ 'X-Config-Version': 'v1' });
+  expect(store.data).toEqual({ original: true });
+});
+
+it('merges simultaneous manual refreshes and retains the last snapshot on failure', async () => {
+  const store = useConfigStore(createPinia());
+  const replies = delayedFetch();
+  const first = store.load();
+  replies[0](Response.json({ old: true }));
+  await first;
+  const both = Promise.all([store.load(true), store.load(true)]);
+  expect(replies).toHaveLength(2);
+  replies[1](Response.json({ latest: true }));
+  await both;
+  const failed = store.load(true);
+  replies[2](Response.json({ error: 'offline' }, { status: 503 }));
+  await expect(failed).rejects.toThrow('offline');
+  expect(store.data).toEqual({ latest: true });
+});
