@@ -9,10 +9,11 @@ function fixture() {
     GO_ON: 'test-only-password', BASE_PATH: 'test-entry', UUID: '90cd4a77-141a-43c9-991b-08263cfe9c10',
     STORAGE: { get: async (key: string) => data.get(key) ?? null, put: async (key: string, value: string) => { data.set(key, value); } },
   };
-  async function request(path: string, body?: unknown, cookie?: string, origin?: string) {
+  async function request(path: string, body?: unknown, cookie?: string, origin?: string, version?: string) {
     const headers: Record<string, string> = { 'User-Agent': 'prometheus-test' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (cookie) headers.Cookie = cookie;
+    if (version) headers['X-Config-Version'] = version;
     if (origin) headers.Origin = origin;
     const ctx = createExecutionContext();
     const response = await worker.fetch(new Request(`https://example.com${path}`, {
@@ -298,12 +299,79 @@ describe('Configuration storage failures', () => {
       await put(key, value);
     };
     expect((await f.request('/api/config', undefined, cookie)).status).toBe(503);
-    f.data.set('config.json', '{}');
+    f.data.set('config.json', JSON.stringify({ 协议类型: 'vless' }));
     for (const path of ['/api/config', '/api/config/reset']) {
-      const response = await f.request(path, {}, cookie);
+      const response = await f.request(path, { 协议类型: 'trojan' }, cookie);
       expect(response.status).toBe(503);
       expect(await response.text()).not.toContain('internal');
     }
     expect(f.data.get('log.json')).not.toMatch(/Save_Config|Init_Config/);
   });
+});
+
+describe('Management KV budget', () => {
+  it('uses a single read and no writes for unchanged or stale saves', async () => {
+    const f = fixture(), cookie = await login(f);
+    const initial = await f.request('/api/config', undefined, cookie);
+    const version = initial.headers.get('X-Config-Version')!;
+    expect(version).toBeTruthy();
+    const save = (name: string, v: string) => f.request('/api/config', { 优选订阅生成: { SUBNAME: name } }, cookie, undefined, v);
+    const first = await save('first', version);
+    expect(first.status).toBe(200);
+    const next = first.headers.get('X-Config-Version')!;
+    expect(next).not.toBe(version);
+    const get = vi.spyOn(f.env.STORAGE, 'get');
+    const put = vi.spyOn(f.env.STORAGE, 'put');
+    const repeat = await save('first', next);
+    expect(repeat.status).toBe(200);
+    expect(repeat.headers.get('X-Config-Version')).toBe(next);
+    expect((await save('stale', version)).status).toBe(409);
+    expect(get.mock.calls).toEqual([['config.json'], ['config.json']]);
+    expect(put).not.toHaveBeenCalled();
+    expect(JSON.parse(f.data.get('config.json')!).优选订阅生成.SUBNAME).toBe('first');
+  });
+
+  it('rejects oversized UTF-8 input before any KV access', async () => {
+    const f = fixture(), cookie = await login(f);
+    const get = vi.spyOn(f.env.STORAGE, 'get');
+    const put = vi.spyOn(f.env.STORAGE, 'put');
+    for (const path of ['/api/config', '/api/addresses']) {
+      expect((await f.request(path, { text: '日'.repeat(350000) }, cookie)).status).toBe(413);
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes unavailable storage from empty and damaged logs without exposing errors', async () => {
+    const f = fixture(), cookie = await login(f);
+    const logs = () => f.request('/api/logs?strict=1', undefined, cookie);
+    f.data.delete('log.json');
+    expect(await (await logs()).json()).toEqual([]);
+    f.data.set('log.json', 'broken');
+    expect((await logs()).status).toBe(500);
+    f.env.STORAGE.get = f.env.STORAGE.put = async () => { throw new Error('internal'); };
+    for (const response of [await logs(), await f.request('/api/addresses', undefined, cookie),
+      await f.request('/api/addresses', { text: 'test' }, cookie)]) {
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain('internal');
+    }
+  });
+});
+
+it('limits streaming request bytes across chunks and decodes split UTF-8', async () => {
+  const { limitedText } = await import('../server/api/request-body');
+  const bytes = new TextEncoder().encode('日');
+  const stream = (extra: number) => new Request('https://example.com/', {
+    method: 'POST',
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1024 * 1024 - bytes.length + extra));
+        controller.enqueue(bytes.slice(0, 1));
+        controller.enqueue(bytes.slice(1));
+        controller.close();
+      },
+    }),
+  });
+  expect((await limitedText(stream(0))).endsWith('日')).toBe(true);
+  await expect(limitedText(stream(1))).rejects.toThrow('1 MiB');
 });

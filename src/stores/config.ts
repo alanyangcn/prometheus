@@ -5,14 +5,21 @@ import type { Configuration } from '../../shared/config';
 
 export const useConfigStore = defineStore('config', () => {
   const data = ref<Configuration | null>(null);
+  let version: string | undefined;
+  let stale = false;
+  function received(value: string | null) { version = value ?? undefined; }
   let pending: { controller: AbortController; writing: boolean; result: Promise<Configuration> } | null = null;
 
   function start(writing: boolean, request: (signal: AbortSignal) => Promise<Configuration>) {
     const controller = new AbortController();
     const result = request(controller.signal).then(config => {
       controller.signal.throwIfAborted();
+      stale = false;
       data.value = config;
       return config;
+    }).catch(error => {
+      if (writing && !controller.signal.aborted) stale = true;
+      throw error;
     }).finally(() => {
       if (pending?.controller === controller) pending = null;
     });
@@ -22,23 +29,24 @@ export const useConfigStore = defineStore('config', () => {
 
   async function load(force = false): Promise<Configuration> {
     if (pending) return pending.result;
-    if (!force && data.value) return data.value;
-    return start(false, signal => api<Configuration>('/api/config', undefined, signal));
+    if (!force && !stale && data.value) return data.value;
+    return start(false, signal => api<Configuration>('/api/config', undefined, signal, { received }));
   }
 
   async function write(reset: boolean, value: Configuration) {
     if (pending?.writing) throw new Error('配置正在保存，请稍后再试');
     pending?.controller.abort();
     await start(true, async signal => {
-      if (reset) return api<Configuration>('/api/config/reset', {}, signal);
-      const response = await api<{ config?: Configuration }>('/api/config', value, signal);
-      return response?.config ?? api<Configuration>('/api/config', undefined, signal);
+      if (reset) return api<Configuration>('/api/config/reset', {}, signal, { received });
+      const response = await api<{ config?: Configuration }>('/api/config', value, signal, { expected: version, received });
+      return response?.config ?? api<Configuration>('/api/config', undefined, signal, { received });
     });
   }
 
   function clear() {
     pending?.controller.abort();
     pending = null;
+    version = undefined;
     data.value = null;
   }
   return { data, load, save: (value: Configuration) => write(false, value), reset: () => write(true, {}), clear };

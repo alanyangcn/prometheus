@@ -17,7 +17,9 @@ const draft = ref<Configuration | null>(null);
 const addresses = ref('');
 const savedAddresses = ref('');
 const busy = ref(false), error = useToastMessage('error'), message = useToastMessage('success');
-const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || JSON.stringify(readGroup(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成)));
+const settingsChanged = computed(() => !!draft.value &&
+  JSON.stringify(readGroup(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成));
+const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || settingsChanged.value));
 async function load() {
   loading.value = true; loadError.value = '';
   try { const [config, list] = await Promise.all([store.load(), api<{text:string}>('/api/addresses', undefined, controller.signal)]); draft.value = snapshot(config); addresses.value = savedAddresses.value = list.text; }
@@ -33,12 +35,24 @@ async function save() {
     if (subscriptionMode(draft.value) === 'custom' && !addresses.value.trim()) throw new Error('自定义地址库不能为空，请先添加地址');
     if (subscriptionMode(draft.value) === 'random' && (!Number.isInteger(group(group(draft.value, '优选订阅生成'), '本地IP库').随机数量) || Number(group(group(draft.value, '优选订阅生成'), '本地IP库').随机数量) < 1 || Number(group(group(draft.value, '优选订阅生成'), '本地IP库').随机数量) > 99)) throw new Error('随机优选数量必须为 1–99 的整数');
     // Update only this section, preserving node and proxy settings saved elsewhere.
-    const subscription = snapshot(group(draft.value, '优选订阅生成'));
-    delete subscription.SUBNAME;
-    const prepared = prepareSettings({ 优选订阅生成: subscription }, navigator.userAgent);
-    const addressChanged = addresses.value !== savedAddresses.value;
-    if (addressChanged) { await api('/api/addresses', {text: addresses.value}); savedAddresses.value = addresses.value; }
-    try { await store.save(prepared); } catch (cause) { if (addressChanged) throw new Error(`地址库已保存，但订阅设置保存失败：${cause instanceof Error ? cause.message : '请重试'}`); throw cause; }
+    let prepared: Configuration | undefined;
+    if (settingsChanged.value) {
+      const subscription = snapshot(group(draft.value, '优选订阅生成'));
+      delete subscription.SUBNAME;
+      prepared = prepareSettings({ 优选订阅生成: subscription }, navigator.userAgent);
+    }
+    const text = addresses.value;
+    const addressChanged = text !== savedAddresses.value;
+    if (addressChanged) {
+      await api('/api/addresses', { text });
+      savedAddresses.value = text;
+    }
+    try {
+      if (prepared) await store.save(prepared);
+    } catch (cause) {
+      if (!addressChanged) throw cause;
+      throw new Error(`地址库已保存，但订阅设置保存失败：${cause instanceof Error ? cause.message : '请重试'}`);
+    }
     draft.value = snapshot(store.data!);
     message.value = '优选订阅设置已保存';
   } catch (cause) { error.value = cause instanceof Error ? cause.message : '保存失败'; }

@@ -7,8 +7,8 @@ runtime.recordLog = async function 请求日志记录(env, request, 访问IP, �
         if (!是否写入KV日志 || !env.STORAGE || typeof env.STORAGE.get !== 'function')
             return;
         const 当前时间 = new Date();
-        const 脱敏URL = runtime.redactUrl(request.url);
-        const 客户端UA = request.headers.get('User-Agent') || 'Unknown';
+        const 脱敏URL = runtime.redactUrl(request.url).slice(0, 2048);
+        const 客户端UA = (request.headers.get('User-Agent') || 'Unknown').slice(0, 512);
         const 日志内容 = { TYPE: 请求类型, IP: 访问IP, ASN: `AS${(request.cf || {}).asn || '0'} ${(request.cf || {}).asOrganization || 'Unknown'}`, CC: `${(request.cf || {}).country || 'N/A'} ${(request.cf || {}).city || 'N/A'}`, URL: 脱敏URL, UA: 客户端UA, TIME: 当前时间.getTime() };
         let 日志数组 = [];
         const 现有日志 = await env.STORAGE.get('log.json'), 最大字节数 = 256 * 1024, 最大条数 = 200;
@@ -40,10 +40,11 @@ runtime.recordLog = async function 请求日志记录(env, request, 访问IP, �
             序列化日志 = JSON.stringify(日志数组);
             当前字节 = 编码器.encode(序列化日志).byteLength;
         }
+        if (当前字节 > 最大字节数) return;
         await env.STORAGE.put('log.json', 序列化日志);
     }
     catch (error) {
-        console.error(`日志记录失败: ${error.message}`);
+        console.error('日志记录失败');
     }
 };
   }

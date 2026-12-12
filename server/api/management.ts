@@ -1,3 +1,4 @@
+import { BodyTooLarge, limitedText } from './request-body';
 import { tools } from './tools';
 import { isPublicHttpUrl } from '../../shared/tools';
 import type { WorkerEnv } from '../env';
@@ -36,8 +37,17 @@ function validateShape(value: JsonValue, model: JsonValue, location = 'config'):
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`${location} 数值不正确`);
 }
 function merge(base: Configuration, update: Configuration): Configuration {
-  const result = { ...base };
-  for (const [key, value] of Object.entries(update)) result[key] = object(value) && object(base[key]) ? merge(base[key], value) : value;
+  // Keep the original reference for unchanged branches, including string arrays.
+  let result = base;
+  for (const [key, value] of Object.entries(update)) {
+    const previous = base[key];
+    const next = object(value) && object(previous) ? merge(previous, value) : value;
+    if (next === previous) continue;
+    if (Array.isArray(next) && Array.isArray(previous) && next.length === previous.length &&
+        next.every((item, index) => item === previous[index])) continue;
+    if (result === base) result = { ...base };
+    result[key] = next;
+  }
   return result;
 }
 function validateConfig(update: Configuration, baseline: Configuration): void {
@@ -146,9 +156,14 @@ async function runProxyCheck(runtime: TunnelRuntime, request: Request, protocol:
   return json(result, 200);
 }
 async function body(request: Request): Promise<unknown> {
-  const text = await request.text();
-  if (text.length > 1024 * 1024) throw new Error('请求过大');
-  return JSON.parse(text);
+  const text = await limitedText(request);
+  try { return JSON.parse(text); }
+  catch { throw new Error('请求 JSON 格式错误'); }
+}
+
+async function revision(raw: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(raw));
+  return '"' + btoa(String.fromCharCode(...new Uint8Array(digest))) + '"';
 }
 
 export async function management(request: Request, env: WorkerEnv, runtimeSource: RuntimeSource, ctx: ExecutionContext): Promise<Response | null> {
@@ -173,8 +188,11 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       if ((request.headers.get('Content-Type') || '').includes('application/json')) {
         const data = await body(request);
         password = object(data) ? data.password : null;
-      } else password = new URLSearchParams(await request.text()).get('password');
-    } catch { return json({ error: '无效的登录请求' }, 400); }
+      } else password = new URLSearchParams(await limitedText(request)).get('password');
+    } catch (error) {
+      if (error instanceof BodyTooLarge) return json({ error: error.message }, 413);
+      return json({ error: '无效的登录请求' }, 400);
+    }
     if (typeof password !== 'string' || !equals(password, administrator(env).replace(/[\r\n]/g, ''))) return json({ error: '密码错误' }, 401);
     const runtime: TunnelRuntime = typeof runtimeSource === 'function' ? runtimeSource() : runtimeSource;
     ctx.waitUntil(runtime.recordLog(env, request, request.headers.get('CF-Connecting-IP') || 'unknown', 'Admin_Login').catch(() => {}));
@@ -232,6 +250,8 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
     if (path === '/api/config' || path === '/api/config/reset') {
       const reset = path === '/api/config/reset';
       if (reset && !write) return json({ error: '请使用 POST' }, 405);
+      const update = write && !reset ? await body(request) : undefined;
+      if (write && !reset && !object(update)) throw new Error('配置必须是对象');
       let config: Configuration;
       try {
         config = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null',
@@ -239,49 +259,66 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       } catch {
         return json({ error: reset ? '配置重置失败' : '配置读取或初始化失败，请检查存储和配置内容' }, 503);
       }
-      if (reset) {
-        record('Init_Config');
-        return json(config);
+      // Hash the stored bytes, excluding request-specific normalization and timing.
+      const source: string | undefined = runtime.configSource;
+      const version = source === undefined ? null : await revision(source);
+      const headers = version ? { 'X-Config-Version': version } : undefined;
+      if (reset) record('Init_Config');
+      if (!object(update)) return json(config, 200, headers);
+      const expected = request.headers.get('X-Config-Version');
+      if (expected && expected !== version) {
+        return json({ error: '配置版本已变化，请保留草稿，刷新后核对再保存' }, 409);
       }
-      if (!write) return json(config);
-      const update = await body(request);
-      if (!object(update)) throw new Error('配置必须是对象');
       validateConfig(update, config);
+      delete update.加载时间;
       const saved = merge(config, update);
       if (saved.协议类型 === 'ss' && saved.传输协议 !== 'ws') throw new Error('Shadowsocks 仅支持 WebSocket 传输');
+      if (source !== undefined && saved === config) {
+        return json({ success: true, config }, 200, headers);
+      }
+      const serialized = JSON.stringify(saved);
+      const nextVersion = await revision(serialized);
       try {
-        await env.STORAGE.put('config.json', JSON.stringify(saved, null, 2));
+        await env.STORAGE.put('config.json', serialized);
       } catch {
         return json({ error: '配置保存失败，请检查存储' }, 503);
       }
       record('Save_Config');
-      return json({ success: true, config: saved });
+      return json({ success: true, config: saved }, 200, { 'X-Config-Version': nextVersion });
     }
     if (path === '/api/addresses') {
       if (!write) {
-        const text = await env.STORAGE.get('ADD.txt') || '';
+        let text: string;
+        try { text = await env.STORAGE.get('ADD.txt') ?? ''; }
+        catch { return json({ error: '地址库读取失败' }, 503); }
         if (originalPath === '/admin/ADD.txt') return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
         return json({ text });
       }
       let text: unknown;
-      if (originalPath === '/admin/ADD.txt') text = await request.text();
+      if (originalPath === '/admin/ADD.txt') text = await limitedText(request);
       else { const data = await body(request); text = object(data) ? data.text : null; }
-      if (typeof text !== 'string' || text.length > 1024 * 1024) throw new Error('地址库必须是文本且不超过 1 MiB');
-      await env.STORAGE.put('ADD.txt', text);
+      if (typeof text !== 'string') throw new Error('地址库必须是文本');
+      try { await env.STORAGE.put('ADD.txt', text); }
+      catch { return json({ error: '地址库保存失败，请检查存储' }, 503); }
       record('Save_Custom_IPs');
       return json({ success: true });
     }
     if (path === '/api/logs') {
       if (write) return json({ error: '日志接口只读' }, 405);
+      const strict = url.searchParams.get('strict') === '1';
+      let raw: string | null;
+      try { raw = await env.STORAGE.get('log.json'); }
+      catch { return strict ? json({ error: '日志存储读取失败' }, 503) : json([]); }
+      if (raw === null) return json([]);
       try {
-        const parsed: unknown = JSON.parse(await env.STORAGE.get('log.json') || '[]');
-        return json(Array.isArray(parsed) ? parsed : []);
-      } catch {
-        return json([]);
-      }
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) return json(parsed);
+      } catch { /* Legacy clients expect an empty list for damaged records. */ }
+      return strict ? json({ error: '日志数据格式损坏' }, 500) : json([]);
     }
     return json({ error: 'Not found' }, 404);
   } catch (error) {
+    if (error instanceof BodyTooLarge) return json({ error: error.message }, 413);
     return json({ error: error instanceof Error ? error.message : '请求失败' }, 400);
   }
 }

@@ -74,3 +74,16 @@ it('does not restore an invalidated session from a late refresh', async () => {
   expect(session.state.authenticated).toBe(false);
   expect(session.loaded).toBe(false);
 });
+
+it('sends the loaded version and refreshes on next load after a conflict', async () => {
+  const store = useConfigStore(createPinia());
+  const fetchMock = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ old: true }, { headers: { 'X-Config-Version': 'v1' } }))
+    .mockResolvedValueOnce(Response.json({ error: '配置版本已变化' }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ latest: true }));
+  await store.load();
+  await expect(store.save({})).rejects.toThrow('配置版本已变化');
+  expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ 'X-Config-Version': 'v1' });
+  expect(store.data).toEqual({ old: true });
+  expect(await store.load()).toEqual({ latest: true });
+});

@@ -91,11 +91,15 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
     try {
         const configJSON = 重置配置 ? null : await env.STORAGE.get('config.json');
         if (configJSON === null) {
-            if (mode !== 'save')
-                await env.STORAGE.put('config.json', JSON.stringify(默认配置JSON, null, 2));
+            if (mode !== 'save') {
+                const initial = JSON.stringify(默认配置JSON, null, 2);
+                await env.STORAGE.put('config.json', initial);
+                if (mode === 'read') runtime.configSource = initial;
+            }
             runtime.config_JSON = 默认配置JSON;
         }
         else {
+            if (mode !== 'subscription') runtime.configSource = configJSON;
             const parsed = JSON.parse(configJSON);
             if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
                 throw new Error('config.json 格式无效');
