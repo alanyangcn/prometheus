@@ -2,12 +2,14 @@ name: Test and build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: github-ci
-  cancel-in-progress: false
+  group: github-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
