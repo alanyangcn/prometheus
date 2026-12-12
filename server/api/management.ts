@@ -229,21 +229,31 @@ export async function management(request: Request, env: WorkerEnv, runtimeSource
       );
       return json({ success: true, data: list }, 200);
     }
-    if (path === '/api/config/reset') {
-      if (!write) return json({ error: '请使用 POST' }, 405);
-      const config = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null', true);
-      record('Init_Config');
-      return json(config);
-    }
-    if (path === '/api/config') {
-      const config: Configuration = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null');
+    if (path === '/api/config' || path === '/api/config/reset') {
+      const reset = path === '/api/config/reset';
+      if (reset && !write) return json({ error: '请使用 POST' }, 405);
+      let config: Configuration;
+      try {
+        config = await runtime.readConfig(env, id.host, id.uuid, request.headers.get('User-Agent') || 'null',
+          reset, write && !reset ? 'save' : 'read');
+      } catch {
+        return json({ error: reset ? '配置重置失败' : '配置读取或初始化失败，请检查存储和配置内容' }, 503);
+      }
+      if (reset) {
+        record('Init_Config');
+        return json(config);
+      }
       if (!write) return json(config);
       const update = await body(request);
       if (!object(update)) throw new Error('配置必须是对象');
       validateConfig(update, config);
       const saved = merge(config, update);
       if (saved.协议类型 === 'ss' && saved.传输协议 !== 'ws') throw new Error('Shadowsocks 仅支持 WebSocket 传输');
-      await env.STORAGE.put('config.json', JSON.stringify(saved, null, 2));
+      try {
+        await env.STORAGE.put('config.json', JSON.stringify(saved, null, 2));
+      } catch {
+        return json({ error: '配置保存失败，请检查存储' }, 503);
+      }
       record('Save_Config');
       return json({ success: true, config: saved });
     }

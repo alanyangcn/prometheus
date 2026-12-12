@@ -1,7 +1,7 @@
 // GPL-2.0; contributor copyrights: see THIRD_PARTY_NOTICES.md.
 export const initializers = [
   (runtime) => {
-runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA = "Mozilla/5.0", 重置配置 = false) {
+runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA = "Mozilla/5.0", 重置配置 = false, mode = "subscription") {
     const _p = runtime.特征码字典[0];
     const host = hostname, defaultSubName = (() => {
         const cleanHost = String(host || '').trim().replace(/^prometheus\./i, '').replace(/\.prometheus\./gi, '.');
@@ -89,9 +89,10 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
         },
     };
     try {
-        let configJSON = await env.STORAGE.get('config.json');
-        if (!configJSON || 重置配置 == true) {
-            await env.STORAGE.put('config.json', JSON.stringify(默认配置JSON, null, 2));
+        const configJSON = 重置配置 ? null : await env.STORAGE.get('config.json');
+        if (configJSON === null) {
+            if (mode !== 'save')
+                await env.STORAGE.put('config.json', JSON.stringify(默认配置JSON, null, 2));
             runtime.config_JSON = 默认配置JSON;
         }
         else {
@@ -102,7 +103,8 @@ runtime.readConfig = async function 读取config_JSON(env, hostname, userID, UA 
         }
     }
     catch (error) {
-        console.error(`读取config_JSON出错: ${error.message}`);
+        if (重置配置 || mode !== 'subscription') throw error;
+        console.error('配置读取失败，订阅使用默认配置');
         runtime.config_JSON = 默认配置JSON;
     }
     if (!runtime.config_JSON.订阅转换配置 || typeof runtime.config_JSON.订阅转换配置 !== 'object' || Array.isArray(runtime.config_JSON.订阅转换配置))

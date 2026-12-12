@@ -3,6 +3,8 @@ import { useToastMessage } from '../../composables/useToast';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import IPDetails from './IPDetails.vue';
 import { api } from '../../api/client';
+const controller = new AbortController();
+onBeforeUnmount(() => controller.abort());
 const network = ref<Record<string, unknown> | null>(null), networkBusy = ref(false), networkError = useToastMessage('error');
 const ip = ref(''), ipInfo = ref<Record<string,unknown> | null>(null), queryBusy = ref(false), queryError = useToastMessage('error');
 let active = true;
@@ -26,14 +28,14 @@ const entries = computed(() => fields.map(field => ({
 async function loadNetwork() {
   if (networkBusy.value) return;
   networkBusy.value = true; networkError.value = '';
-  try { const value = await api<Record<string,unknown>>('/api/tools/network-info', {}); if (active) network.value = value; }
+  try { const value = await api<Record<string,unknown>>('/api/tools/network-info', {}, controller.signal); if (active) network.value = value; }
   catch (cause) { if (active) networkError.value = cause instanceof Error ? cause.message : '读取失败'; }
   finally { if (active) networkBusy.value = false; }
 }
 async function query(value = ip.value.trim()) {
   if (!value || queryBusy.value) return;
   ip.value = value; queryBusy.value = true; queryError.value = ''; ipInfo.value = null;
-  try { const result = await api<Record<string,unknown>>('/api/tools/ip-info', { ip: value }); if (active) ipInfo.value = result; }
+  try { const result = await api<Record<string,unknown>>('/api/tools/ip-info', { ip: value }, controller.signal); if (active) ipInfo.value = result; }
   catch (cause) { if (active) queryError.value = cause instanceof Error ? cause.message : '查询失败'; }
   finally { if (active) queryBusy.value = false; }
 }

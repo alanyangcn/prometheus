@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { api } from '../api/client';
 import PageState from '../components/PageState.vue';
 import { downloadBlob } from '../features/tools/download';
 import { filterLogs, formatLogTime, LOG_OPERATIONS as operations, logEntryKey, logOperation as operation, type LogEntry } from '../features/logs/filter';
+const controller = new AbortController();
+onBeforeUnmount(() => controller.abort());
 const logs = ref<LogEntry[]>([]), error = ref(''), busy = ref(false);
 const search = ref(''), type = ref(''), date = ref('');
 const entries = computed(() => filterLogs(logs.value, { search: search.value, type: type.value, date: date.value }));
-async function load() { if (busy.value) return; busy.value = true; error.value = ''; try { const value = await api<unknown>('/api/logs'); logs.value = Array.isArray(value) ? value.filter((x): x is LogEntry => Boolean(x && typeof x === 'object')) : []; } catch (cause) { error.value = cause instanceof Error ? cause.message : '读取日志失败'; } finally { busy.value = false; } }
+async function load() { if (busy.value) return; busy.value = true; error.value = ''; try { const value = await api<unknown>('/api/logs', undefined, controller.signal); logs.value = Array.isArray(value) ? value.filter((x): x is LogEntry => Boolean(x && typeof x === 'object')) : []; } catch (cause) { error.value = cause instanceof Error ? cause.message : '读取日志失败'; } finally { busy.value = false; } }
 function clearFilters() { search.value = ''; type.value = ''; date.value = ''; }
 function exportLogs() { downloadBlob(new Blob([JSON.stringify(entries.value, null, 2)], { type: 'application/json' }), 'prometheus-logs.json'); }
 onMounted(load);

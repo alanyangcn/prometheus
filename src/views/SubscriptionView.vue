@@ -2,13 +2,15 @@
 import PageState from '../components/PageState.vue';
 import UnsavedChanges from '../components/UnsavedChanges.vue';
 import { useToastMessage } from '../composables/useToast';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import type { Configuration } from '../../shared/config';
 import { useConfigStore } from '../stores/config';
 import { snapshot } from '../stores/snapshot';
 import { group, readGroup, subscriptionMode, prepareSettings } from '../features/configuration/settings';
 import { api } from '../api/client';
 import PreferredSubscription from '../components/PreferredSubscription.vue';
+const controller = new AbortController();
+onBeforeUnmount(() => controller.abort());
 const loading = ref(true), loadError = ref('');
 const store = useConfigStore();
 const draft = ref<Configuration | null>(null);
@@ -18,7 +20,7 @@ const busy = ref(false), error = useToastMessage('error'), message = useToastMes
 const changed = computed(() => !!draft.value && (addresses.value !== savedAddresses.value || JSON.stringify(readGroup(draft.value, '优选订阅生成')) !== JSON.stringify(store.data?.优选订阅生成)));
 async function load() {
   loading.value = true; loadError.value = '';
-  try { const [config, list] = await Promise.all([store.load(), api<{text:string}>('/api/addresses')]); draft.value = snapshot(config); addresses.value = savedAddresses.value = list.text; }
+  try { const [config, list] = await Promise.all([store.load(), api<{text:string}>('/api/addresses', undefined, controller.signal)]); draft.value = snapshot(config); addresses.value = savedAddresses.value = list.text; }
   catch (cause) { loadError.value = cause instanceof Error ? cause.message : '加载失败'; }
   finally { loading.value = false; }
 }

@@ -269,3 +269,41 @@ it('accepts signed session cookies on proxied admin routes and enforces SSRF, CS
   // Unauthenticated /locations is rejected with 401
   expect((await f.request('/locations')).status).toBe(401);
 });
+
+describe('Configuration storage failures', () => {
+  it.each(['', '{', 'null', '[]'])('preserves malformed config %j until explicit reset', async raw => {
+    const f = fixture(), cookie = await login(f);
+    f.data.set('config.json', raw);
+    for (const payload of [undefined, { 协议类型: 'trojan' }]) {
+      expect((await f.request('/api/config', payload, cookie)).status).toBe(503);
+      expect(f.data.get('config.json')).toBe(raw);
+    }
+    expect((await f.request('/api/config/reset', {}, cookie)).status).toBe(200);
+    expect(JSON.parse(f.data.get('config.json')!).协议类型).toBe('vless');
+  });
+
+  it('does not write defaults on read failure or rejected first save', async () => {
+    const f = fixture(), cookie = await login(f);
+    expect((await f.request('/api/config', { unknown: 1 }, cookie)).status).toBe(400);
+    f.env.STORAGE.get = async () => { throw new Error('internal'); };
+    expect((await f.request('/api/config', {}, cookie)).status).toBe(503);
+    expect(f.data.has('config.json')).toBe(false);
+  });
+
+  it('reports failed initialization, save and reset without logging success', async () => {
+    const f = fixture(), cookie = await login(f);
+    const put = f.env.STORAGE.put;
+    f.env.STORAGE.put = async (key, value) => {
+      if (key === 'config.json') throw new Error('internal');
+      await put(key, value);
+    };
+    expect((await f.request('/api/config', undefined, cookie)).status).toBe(503);
+    f.data.set('config.json', '{}');
+    for (const path of ['/api/config', '/api/config/reset']) {
+      const response = await f.request(path, {}, cookie);
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain('internal');
+    }
+    expect(f.data.get('log.json')).not.toMatch(/Save_Config|Init_Config/);
+  });
+});
