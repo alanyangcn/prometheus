@@ -127,6 +127,27 @@ describe('Perfect-Rules 3.0 Clash subscription transform', () => {
     expect(aiSection.indexOf('🇺🇸 美国节点 [系统]')).toBeLessThan(aiSection.indexOf('🇭🇰 香港节点 [系统]'));
   });
 
+  it('lets X follow the default or pin a real node independently of the shared selector', () => {
+    const out = applyPerfectRulesClash(FLOW_SAMPLE);
+    const group = out.split('  - name: "𝕏 Twitter [自选]"')[1]?.split('  - name: ')[0];
+    expect(group).toContain('type: select\n    proxies:\n      - "🚀 默认代理 [自选]"');
+    expect(group).toContain('      - "♻️ 自动选择 [系统]"');
+    expect(group).toContain('      - "🇭🇰 香港 HK 104.21.81.217"');
+    expect(group).not.toContain('剩余流量');
+    expect(group).not.toContain('🌐 全部节点 [系统]');
+    expect(group).not.toContain('interval:');
+    const rules = out.split('\nrules:\n')[1];
+    for (const suffix of ['x.com', 'twitter.com', 'twimg.com', 't.co']) {
+      const rule = 'DOMAIN-SUFFIX,' + suffix + ',𝕏 Twitter [自选]';
+      expect(rules.split(rule)).toHaveLength(2);
+      expect(rules.indexOf(rule)).toBeGreaterThan(rules.indexOf('DST-PORT,443'));
+      expect(rules.indexOf(rule)).toBeGreaterThan(rules.indexOf('GEOSITE,category-ads-all'));
+      expect(rules.indexOf(rule)).toBeLessThan(rules.indexOf('GEOSITE,category-ai-!cn'));
+    }
+    expect(rules).toContain('DOMAIN-SUFFIX,x.ai,🤖 AI服务 [自选]');
+    expect(rules).toContain('DOMAIN-SUFFIX,grok.com,🤖 AI服务 [自选]');
+  });
+
   it('preserves ECH ech-opts, ECH nameserver-policy, and gRPC User-Agent via patchClash', () => {
     const runtime = createRuntime();
     const out = runtime.patchClash(FLOW_SAMPLE, {

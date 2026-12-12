@@ -81,6 +81,8 @@ const OTHER_REGION_GROUP = '🌍 其他地区 [系统]';
 const AUTO_SELECT_GROUP = '♻️ 自动选择 [系统]';
 const ALL_NODES_GROUP = '🌐 全部节点 [系统]';
 const DEFAULT_PROXY_GROUP = '🚀 默认代理 [自选]';
+const TWITTER_GROUP = '𝕏 Twitter [自选]';
+const TWITTER_DOMAINS = ['x.com', 'twitter.com', 'twimg.com', 't.co'];
 const TEST_URL = 'https://www.gstatic.com/generate_204';
 const FLEET_DIRECT_HOSTS = [
   'prometheus.oioi.dpdns.org',
@@ -363,6 +365,12 @@ export function applyPerfectRulesClash(
       ),
     },
     {
+      name: TWITTER_GROUP,
+      type: 'select' as const,
+      // Direct node choices keep X independent of the shared manual selector.
+      proxies: [DEFAULT_PROXY_GROUP, ...systemGroupNames.filter(name => name !== ALL_NODES_GROUP), ...usableNames],
+    },
+    {
       name: '🛑 广告拦截 [系统]',
       type: 'select' as const,
       proxies: ['REJECT', 'REJECT-DROP', 'DIRECT'],
@@ -464,6 +472,7 @@ export function applyPerfectRulesClash(
     'GEOSITE,cloudflare,DIRECT',
     'DOMAIN-SUFFIX,cloudflare.com,DIRECT',
     'GEOSITE,category-ads-all,🛑 广告拦截 [系统]',
+    ...TWITTER_DOMAINS.map(domain => `DOMAIN-SUFFIX,${domain},${TWITTER_GROUP}`),
     // AI services (Antigravity, Gemini, OpenAI, Claude, Cursor, Copilot, Perplexity, Grok)
     'GEOSITE,category-ai-!cn,🤖 AI服务 [自选]',
     'DOMAIN-SUFFIX,antigravity.google,🤖 AI服务 [自选]',
