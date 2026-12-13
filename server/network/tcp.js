@@ -53,7 +53,13 @@ runtime.forwardataTCP = async function forwardataTCP(host, portNum, rawData, ws,
         remoteConnWrapper.socket = socket;
         if (仅建立连接)
             return socket;
-        runtime.connectStreams(socket, ws, 取出响应头, retryFunc, 连接仍有效, remoteConnWrapper).catch(err => {
+        const media = Number(portNum) === 443 && /(?:^|\.)twimg\.com\.?$/i.test(host);
+        // 只对单个完整 ClientHello 启用首字节期限，不能重放拼接的应用数据。
+        const hello = media && retryFunc ? runtime.数据转Uint8Array(rawData) : null;
+        const firstByteTimeout = hello && hello.length >= 9 && hello[0] === 22 && hello[1] === 3 &&
+            hello[5] === 1 && 5 + hello[3] * 256 + hello[4] === hello.length &&
+            9 + hello[6] * 65536 + hello[7] * 256 + hello[8] === hello.length ? 连接超时毫秒 : 0;
+        runtime.connectStreams(socket, ws, 取出响应头, retryFunc, 连接仍有效, remoteConnWrapper, { media, firstByteTimeout }).catch(err => {
             if (!连接仍有效())
                 return;
             runtime.log(`[TCP下行] 处理失败: ${err?.message || err}`);

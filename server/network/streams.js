@@ -388,7 +388,7 @@ runtime.创建上行写入队列 = function 创建上行写入队列({ 获取写
 };
   },
   (runtime) => {
-runtime.创建下行Grain发送器 = function 创建下行Grain发送器(webSocket, headerData = null, isActive = null) {
+runtime.创建下行Grain发送器 = function 创建下行Grain发送器(webSocket, headerData = null, isActive = null, media = false) {
     const packetCap = runtime.下行Grain包字节;
     const tailBytes = runtime.下行Grain尾部阈值;
     const grain = runtime.创建Grain收纳器(packetCap, true);
@@ -517,7 +517,7 @@ runtime.创建下行Grain发送器 = function 创建下行Grain发送器(webSock
                 flush().catch(关闭活动连接);
                 return;
             }
-            if (waitRounds < runtime.下行Grain最大等待轮次 && (generation !== scheduledGeneration || grain.字节数 < runtime.下行Grain低水位字节)) {
+            if (!media && waitRounds < runtime.下行Grain最大等待轮次 && (generation !== scheduledGeneration || grain.字节数 < runtime.下行Grain低水位字节)) {
                 waitRounds++;
                 scheduledGeneration = generation;
                 scheduleFlush();
@@ -613,11 +613,11 @@ runtime.创建下行Grain发送器 = function 创建下行Grain发送器(webSock
 };
   },
   (runtime) => {
-runtime.connectStreams = async function connectStreams(remoteSocket, webSocket, headerData, retryFunc, isCurrentSocket = null, remoteConnWrapper = null) {
+runtime.connectStreams = async function connectStreams(remoteSocket, webSocket, headerData, retryFunc, isCurrentSocket = null, remoteConnWrapper = null, { media = false, firstByteTimeout = 0 } = {}) {
     let header = headerData, hasData = false, reader, useBYOB = false, readError = null;
     const BYOB单次读取上限 = 64 * 1024;
     const 当前连接仍有效 = () => !isCurrentSocket || isCurrentSocket();
-    const 下行发送器 = runtime.创建下行Grain发送器(webSocket, header, 当前连接仍有效);
+    const 下行发送器 = runtime.创建下行Grain发送器(webSocket, header, 当前连接仍有效, media);
     header = null;
     const 下行控制器 = { 停止并刷新: () => 下行发送器.停止并刷新() };
     if (remoteConnWrapper)
@@ -633,46 +633,45 @@ runtime.connectStreams = async function connectStreams(remoteSocket, webSocket, 
     catch (e) {
         reader = remoteSocket.readable.getReader();
     }
+    let firstByteTimer = null;
+    let cancelled = false;
     try {
-        if (!useBYOB) {
-            while (true) {
-                const { done, value } = await reader.read();
-                if (!当前连接仍有效())
-                    break;
-                if (done)
-                    break;
-                if (!value || value.byteLength === 0)
-                    continue;
-                hasData = true;
-                if (value.byteLength >= runtime.下行Grain包字节) {
-                    await 下行发送器.flush();
-                    await 下行发送器.直接发送(value);
-                }
-                else {
-                    await 下行发送器.发送(value);
-                }
-            }
+        if (firstByteTimeout && retryFunc) {
+            firstByteTimer = setTimeout(() => {
+                if (hasData || !当前连接仍有效() || webSocket.readyState !== WebSocket.OPEN)
+                    return;
+                // cancel 会结束挂起的 read；底层释放不应阻塞已有的单次回退。
+                cancelled = true;
+                reader.cancel().catch(() => {});
+            }, firstByteTimeout);
         }
-        else {
-            let readBuffer = new ArrayBuffer(BYOB单次读取上限);
-            while (true) {
-                const { done, value } = await reader.read(new Uint8Array(readBuffer, 0, BYOB单次读取上限));
-                if (!当前连接仍有效())
-                    break;
-                if (done)
-                    break;
-                if (!value || value.byteLength === 0)
-                    continue;
-                hasData = true;
-                if (value.byteLength >= runtime.下行Grain包字节) {
-                    await 下行发送器.flush();
-                    await 下行发送器.直接发送(value);
+        let readBuffer = useBYOB ? new ArrayBuffer(BYOB单次读取上限) : null;
+        while (true) {
+            const { done, value } = useBYOB ? await reader.read(new Uint8Array(readBuffer)) : await reader.read();
+            if (!当前连接仍有效() || done)
+                break;
+            if (!value?.byteLength) {
+                if (useBYOB)
                     readBuffer = new ArrayBuffer(BYOB单次读取上限);
-                }
-                else {
-                    await 下行发送器.发送(value.slice());
-                    readBuffer = value.buffer.byteLength >= BYOB单次读取上限 ? value.buffer : new ArrayBuffer(BYOB单次读取上限);
-                }
+                continue;
+            }
+            const first = !hasData;
+            hasData = true;
+            if (first && firstByteTimer !== null) {
+                clearTimeout(firstByteTimer);
+                firstByteTimer = null;
+            }
+            if ((first && media) || value.byteLength >= runtime.下行Grain包字节) {
+                if (!first)
+                    await 下行发送器.flush();
+                await 下行发送器.直接发送(value);
+                if (useBYOB)
+                    readBuffer = new ArrayBuffer(BYOB单次读取上限);
+            }
+            else {
+                await 下行发送器.发送(useBYOB ? value.slice() : value);
+                if (useBYOB)
+                    readBuffer = value.buffer.byteLength === BYOB单次读取上限 ? value.buffer : new ArrayBuffer(BYOB单次读取上限);
             }
         }
         if (当前连接仍有效())
@@ -682,6 +681,8 @@ runtime.connectStreams = async function connectStreams(remoteSocket, webSocket, 
         readError = err;
     }
     finally {
+        if (firstByteTimer !== null)
+            clearTimeout(firstByteTimer);
         if (当前连接仍有效() && webSocket.readyState === WebSocket.OPEN) {
             try {
                 await 下行发送器.停止并刷新();
@@ -693,7 +694,8 @@ runtime.connectStreams = async function connectStreams(remoteSocket, webSocket, 
         if (remoteConnWrapper?.downlinkController === 下行控制器)
             remoteConnWrapper.downlinkController = null;
         try {
-            await reader.cancel();
+            if (!cancelled)
+                await reader.cancel();
         }
         catch (e) { }
         try {
